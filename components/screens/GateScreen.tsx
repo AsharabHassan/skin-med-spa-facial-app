@@ -8,6 +8,7 @@ import { leadSchema, LeadFormData } from "@/lib/validation";
 
 export default function GateScreen() {
   const { state, dispatch } = useApp();
+  const hasScan = !!state.analysisResult;
 
   const {
     register,
@@ -89,12 +90,25 @@ export default function GateScreen() {
             </div>
             <div className="h-px flex-1 bg-pink/20" />
           </div>
-          <h2 className="font-heading text-[2.8rem] font-light text-dark leading-[1.0]">
-            Your Analysis<br />Is Ready.
-          </h2>
-          <p className="font-mono text-[9px] text-gray tracking-[0.2em] uppercase">
-            Enter details to unlock your report
-          </p>
+          {hasScan ? (
+            <>
+              <h2 className="font-heading text-[2.8rem] font-light text-dark leading-[1.0]">
+                Your Analysis<br />Is Ready.
+              </h2>
+              <p className="font-mono text-[9px] text-gray tracking-[0.2em] uppercase">
+                Enter details to unlock your report
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-heading text-[2.8rem] font-light text-dark leading-[1.0]">
+                Get Your<br />Facial Plan.
+              </h2>
+              <p className="font-mono text-[9px] text-gray tracking-[0.2em] uppercase leading-relaxed">
+                Enter your details and our skin specialist will match your facials on a free online consultation
+              </p>
+            </>
+          )}
         </div>
 
         {/* Form */}
@@ -144,7 +158,7 @@ export default function GateScreen() {
             disabled={isSubmitting}
             className="btn-pink w-full"
           >
-            {isSubmitting ? "Processing..." : "Unlock My Report →"}
+            {isSubmitting ? "Processing..." : hasScan ? "Unlock My Report →" : "Get My Free Plan →"}
           </button>
         </form>
       </motion.div>

@@ -38,7 +38,7 @@ export function useCamera() {
       setIsActive(true);
     } catch {
       startingRef.current = false;
-      setError("Camera access denied. Please upload a photo instead.");
+      setError("Your camera isn't available here. Upload a selfie instead.");
     }
   }, []);
 

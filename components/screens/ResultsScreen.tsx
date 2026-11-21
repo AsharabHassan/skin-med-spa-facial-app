@@ -35,13 +35,72 @@ export default function ResultsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hasScan = !!analysisResult && !!imageDataUrl;
+
   useEffect(() => {
-    if (!analysisResult || !imageDataUrl) {
+    if (!hasScan && !leadData) {
       dispatch({ type: "SET_SCREEN", screen: "landing" });
     }
-  }, [analysisResult, imageDataUrl, dispatch]);
+  }, [hasScan, leadData, dispatch]);
 
-  if (!analysisResult || !imageDataUrl) return null;
+  if (!hasScan && !leadData) return null;
+
+  // Visitor skipped the photo (or the scan failed) but left their details
+  if (!analysisResult || !imageDataUrl) {
+    return (
+      <div className="screen pb-12">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5 }}
+          className="w-full space-y-6"
+        >
+          <div className="space-y-3">
+            <span className="label-xs">Your Facial Plan</span>
+            <h2 className="font-heading text-[2.6rem] font-light text-dark leading-[1.0]">
+              {leadData?.firstName ? `You're in, ${leadData.firstName}.` : "You're in."}
+            </h2>
+            <p className="font-body text-[0.95rem] text-dark/70 leading-relaxed">
+              Our skin specialist will review your goals and match you with the facials your skin
+              actually needs. Book your free online consultation below and we'll build your plan together.
+            </p>
+          </div>
+
+          <a
+            href={bookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-pink w-full text-center block"
+          >
+            Book Free Online Consultation →
+          </a>
+
+          <div className="w-full h-px bg-gradient-to-r from-transparent via-pink to-transparent my-2" />
+          <VideoTestimonials />
+          <BeforeAfter />
+          <AwardsStrip />
+          <ClinicPhotoGrid />
+          <DistanceDisplay />
+
+          <a
+            href={bookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-pink w-full text-center block"
+          >
+            Book Free Online Consultation →
+          </a>
+        </motion.div>
+
+        {showPopup && (
+          <MembershipPopup
+            onDismiss={() => setShowPopup(false)}
+            bookingUrl={bookingUrl}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="screen pb-12">

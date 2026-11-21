@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/lib/store";
 import { useCamera } from "@/hooks/useCamera";
+import { fileToDataUrl } from "@/lib/image";
 
 export default function CaptureScreen() {
   const { dispatch } = useApp();
   const { videoRef, canvasRef, isActive, error, startCamera, stopCamera, capturePhoto } = useCamera();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     startCamera();
@@ -20,6 +23,26 @@ export default function CaptureScreen() {
       dispatch({ type: "SET_IMAGE", imageDataUrl: dataUrl });
       dispatch({ type: "SET_SCREEN", screen: "analyzing" });
     }
+  }
+
+  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadError(null);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      stopCamera();
+      dispatch({ type: "SET_IMAGE", imageDataUrl: dataUrl });
+      dispatch({ type: "SET_SCREEN", screen: "analyzing" });
+    } catch {
+      setUploadError("We couldn't read that photo. Please try another one.");
+    }
+  }
+
+  function handleSkip() {
+    stopCamera();
+    dispatch({ type: "SET_SCREEN", screen: "gate" });
   }
 
   return (
@@ -86,8 +109,11 @@ export default function CaptureScreen() {
 
           {/* Error */}
           {error && (
-            <div className="absolute inset-0 flex items-center justify-center p-6 bg-white/90">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 bg-white/90">
               <p className="font-mono text-[11px] text-gray text-center">{error}</p>
+              <button className="btn-pink px-6 py-3" onClick={() => fileInputRef.current?.click()}>
+                Upload a Selfie →
+              </button>
             </div>
           )}
 
@@ -120,6 +146,30 @@ export default function CaptureScreen() {
           Capture Photo →
         </motion.button>
       )}
+
+      {/* Upload fallback: works where the live camera is blocked (e.g. Facebook/Instagram in-app browser) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleUpload}
+      />
+      {!error && (
+        <button className="btn-outline w-full" onClick={() => fileInputRef.current?.click()}>
+          Upload a Photo Instead
+        </button>
+      )}
+      {uploadError && (
+        <p className="font-mono text-[10px] text-red-400 text-center">{uploadError}</p>
+      )}
+
+      <button
+        className="font-mono text-[10px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
+        onClick={handleSkip}
+      >
+        Skip the photo, just get my free facial plan
+      </button>
     </div>
   );
 }

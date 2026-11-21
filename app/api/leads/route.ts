@@ -40,7 +40,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Plain-text summary for CRM notes
-    const analysisSummary = [
+    const analysisSummary = !analysisResult
+      ? "NO SKIN SCAN: visitor skipped the photo or the scan failed. Ask about their skin goals on the consultation."
+      : [
       `Skin Type: ${analysisResult?.skinType ?? "unknown"}`,
       `Age Range: ${analysisResult?.estimatedAgeRange ?? "unknown"}`,
       "",
@@ -63,6 +65,7 @@ export async function POST(req: NextRequest) {
       email,
       phone,
       marketingConsent,
+      scanCompleted: !!analysisResult,
       skinType: analysisResult?.skinType ?? null,
       overallSummary: analysisResult?.overallSummary ?? null,
       analysisSummary,

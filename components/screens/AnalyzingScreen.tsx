@@ -127,6 +127,13 @@ export default function AnalyzingScreen() {
                   Retake Photo
                 </button>
               </div>
+              {/* Never leave a visitor stuck: if the scan keeps failing, let them still request their plan */}
+              <button
+                className="font-mono text-[10px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
+                onClick={() => dispatch({ type: "SET_SCREEN", screen: "gate" })}
+              >
+                Continue without the scan, get my free facial plan
+              </button>
             </div>
           ) : (
             <div className="space-y-2">
