@@ -30,6 +30,7 @@ function ghl(makeAppointmentResponse: () => Response) {
 }
 
 beforeEach(() => {
+  process.env.PLAN_LINK_SECRET = "s";
   resetRateLimits();
   fetchMock.mockReset();
   process.env.GHL_API_KEY = "k";
@@ -44,6 +45,7 @@ describe("POST /api/book", () => {
     expect(res.status).toBe(200);
     const upsert = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("upsert"))![1].body);
     expect(upsert.tags).toEqual(["christmas-glow-2026"]);
+    expect(upsert.customFields.find((f: any) => f.key === "christmas_glow_plan_pdf").field_value).toMatch(/\/api\/plan-pdf\//);
     const tags = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/contacts/c1/tags"))![1].body);
     expect(tags.tags).toEqual(["online-consultation-booked"]);
     const note = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/notes"))![1].body);

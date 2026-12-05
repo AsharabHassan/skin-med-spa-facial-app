@@ -17,12 +17,22 @@ const req = (b: unknown) => new Request("http://x/api/leads", { method: "POST", 
 beforeEach(() => {
   fetchMock.mockClear();
   process.env.GHL_WEBHOOK_URL = "https://hook.example/x";
+  process.env.GHL_API_KEY = "k";
+  process.env.GHL_LOCATION_ID = "loc";
+  process.env.PLAN_LINK_SECRET = "s";
+  fetchMock.mockImplementation((async (url: string) =>
+    String(url).includes("/contacts/upsert")
+      ? new Response(JSON.stringify({ contact: { id: "c1" } }), { status: 200 })
+      : new Response("{}", { status: 200 })) as any);
 });
+
+const webhookCall = () => fetchMock.mock.calls.find((c: any) => String(c[0]).includes("hook.example")) as any;
+const upsertCall = () => fetchMock.mock.calls.find((c: any) => String(c[0]).includes("/contacts/upsert")) as any;
 
 describe("POST /api/leads", () => {
   it("sends the priced Christmas Glow Plan to the webhook", async () => {
     await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: true, glow }));
-    const payload = JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+    const payload = JSON.parse(webhookCall()[1].body);
     expect(payload.source).toBe("Christmas Glow Plan App");
     expect(payload.plan_total).toBe("$1,946");
     expect(payload.planSummary).toContain("Before Christmas");
@@ -33,8 +43,24 @@ describe("POST /api/leads", () => {
   it("marks a no-photo lead with the visitor's answers", async () => {
     const answers = { mainConcern: "dark-spots", skinFeel: "dry", ageBand: "40-49" };
     await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: false, glow, answers }));
-    const payload = JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+    const payload = JSON.parse(webhookCall()[1].body);
     expect(payload.scanCompleted).toBe(false);
     expect(payload.quiz_main_concern).toBe("dark-spots");
+  });
+
+  it("saves the plan and its PDF link on the GHL contact and tags it, so GHL emails the plan", async () => {
+    await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "2145550100", marketingConsent: true, glow }));
+    const body = JSON.parse(upsertCall()[1].body);
+    expect(body.tags).toEqual(["christmas-glow-2026"]);
+    const pdf = body.customFields.find((f: any) => f.key === "christmas_glow_plan_pdf").field_value;
+    expect(pdf).toMatch(/^http:\/\/x\/api\/plan-pdf\/[A-Za-z0-9_-]+$/);
+    expect(body.customFields.find((f: any) => f.key === "christmas_glow_plan_total").field_value).toBe("$1,946");
+  });
+
+  it("still succeeds when GHL is down", async () => {
+    fetchMock.mockImplementation((async (url: string) =>
+      String(url).includes("/contacts/upsert") ? new Response("no", { status: 500 }) : new Response("{}", { status: 200 })) as any);
+    const res = await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: true, glow }));
+    expect((await res.json()).success).toBe(true);
   });
 });

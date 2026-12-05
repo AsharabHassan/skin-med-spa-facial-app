@@ -1,5 +1,6 @@
 // GoHighLevel API v2 helpers for the free online consultation calendar.
 import type { LeadData } from "./types";
+import type { ContactField } from "./glow/ghl-fields";
 
 const BASE = "https://services.leadconnectorhq.com";
 const TIMEZONE = "America/Chicago";
@@ -42,7 +43,7 @@ export async function getFreeSlots(fromMs: number, toMs: number): Promise<string
   }
 }
 
-export async function upsertContact(lead: LeadData, tags: string[]): Promise<string> {
+export async function upsertContact(lead: LeadData, tags: string[], customFields: ContactField[] = []): Promise<string> {
   const res = await fetch(`${BASE}/contacts/upsert`, {
     method: "POST",
     headers: headers("2021-07-28"),
@@ -53,6 +54,7 @@ export async function upsertContact(lead: LeadData, tags: string[]): Promise<str
       email: lead.email,
       phone: lead.phone,
       tags,
+      ...(customFields.length ? { customFields } : {}),
       source: "Christmas Glow Plan App",
     }),
   });

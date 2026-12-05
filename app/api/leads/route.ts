@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
+import { planContactFields } from "@/lib/glow/ghl-fields";
+import { sealPlan } from "@/lib/glow/plan-link";
+import { upsertContact } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
 function sha256(value: string): string {
@@ -73,6 +76,23 @@ export async function POST(req: NextRequest) {
       source: "Christmas Glow Plan App",
       submittedAt: new Date().toISOString(),
     };
+
+    // Save the plan + its PDF link on the GHL contact and tag it: the GHL
+    // "Christmas Glow – Send plan" workflow emails it to the visitor.
+    if (glow && plan && process.env.GHL_API_KEY) {
+      try {
+        const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({
+          firstName, picks: glow.picks, tickedAddOns: [], summary: glow.overallSummary ?? "",
+        })}`;
+        await upsertContact(
+          { firstName, lastName, email, phone, marketingConsent },
+          ["christmas-glow-2026"],
+          planContactFields({ plan, tickedAddOns: [], summary: glow.overallSummary ?? "", pdfUrl })
+        );
+      } catch (err) {
+        console.error("GHL plan save failed:", err);
+      }
+    }
 
     if (webhookUrl) {
       const response = await fetch(webhookUrl, {

@@ -4,6 +4,8 @@ import { addNote, addTags, createAppointment, upsertContact } from "@/lib/ghl-ca
 import { allow, clientIp } from "@/lib/rate-limit";
 import { buildPlan } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
+import { planContactFields } from "@/lib/glow/ghl-fields";
+import { sealPlan } from "@/lib/glow/plan-link";
 import type { TreatmentId } from "@/lib/glow/menu";
 
 const LEAD_TAG = "christmas-glow-2026";
@@ -42,7 +44,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const contactId = await upsertContact(lead, [LEAD_TAG]);
+    // Save the final plan (with ticked add-ons) so the back-office reminder shows it.
+    const plan = buildPlan(picks, tickedAddOns as TreatmentId[]);
+    const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({ firstName: lead.firstName, picks, tickedAddOns, summary })}`;
+    const contactId = await upsertContact(lead, [LEAD_TAG], planContactFields({ plan, tickedAddOns, summary, pdfUrl }));
     const booked = await createAppointment(contactId, startTime, TITLE);
     if (!booked.ok) {
       return booked.slotTaken
@@ -50,7 +55,6 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: "booking-failed" }, { status: 502 });
     }
     await addTags(contactId, [BOOKED_TAG]);
-    const plan = buildPlan(picks, tickedAddOns as TreatmentId[]);
     await addNote(contactId, planSummaryText(plan, tickedAddOns, summary));
     return NextResponse.json({ ok: true });
   } catch (err) {

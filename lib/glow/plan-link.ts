@@ -1,0 +1,42 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+
+// A private link to a visitor's plan PDF, used in GoHighLevel emails.
+// The plan is encrypted into the link itself (AES-256-GCM), so nothing is stored
+// and the link shows nothing about the person.
+
+export type PlanLinkData = {
+  firstName: string;
+  picks: { id: string; reason: string }[];
+  tickedAddOns: string[];
+  summary: string;
+};
+
+const MAX_AGE_MS = 180 * 24 * 3600 * 1000; // treatments can be booked until Mar 31, 2027
+
+function key(): Buffer {
+  const secret = process.env.PLAN_LINK_SECRET;
+  if (!secret) throw new Error("Missing PLAN_LINK_SECRET");
+  return createHash("sha256").update(secret).digest();
+}
+
+export function sealPlan(data: PlanLinkData, createdAt = Date.now()): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify({ ...data, t: createdAt }), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
+}
+
+export function openPlan(token: string): (PlanLinkData & { t: number }) | null {
+  try {
+    const raw = Buffer.from(token, "base64url");
+    if (raw.length < 29) return null;
+    const decipher = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    const json = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+    const data = JSON.parse(json);
+    if (typeof data.t !== "number" || Date.now() - data.t > MAX_AGE_MS) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
