@@ -1,0 +1,101 @@
+// GoHighLevel API v2 helpers for the free online consultation calendar.
+import type { LeadData } from "./types";
+
+const BASE = "https://services.leadconnectorhq.com";
+const TIMEZONE = "America/Chicago";
+
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing ${name}`);
+  return v;
+}
+
+function headers(version: string) {
+  return {
+    Authorization: `Bearer ${env("GHL_API_KEY")}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    Version: version,
+  };
+}
+
+/** Free slot start times (ISO strings, sorted) between two epoch-ms times. Never throws. */
+export async function getFreeSlots(fromMs: number, toMs: number): Promise<string[]> {
+  try {
+    const url = new URL(`${BASE}/calendars/${env("GHL_CONSULT_CALENDAR_ID")}/free-slots`);
+    url.searchParams.set("startDate", String(fromMs));
+    url.searchParams.set("endDate", String(toMs));
+    url.searchParams.set("timezone", TIMEZONE);
+    const res = await fetch(url.toString(), { headers: headers("2021-04-15"), cache: "no-store" });
+    if (!res.ok) {
+      console.error("GHL free-slots failed:", res.status);
+      return [];
+    }
+    const data = (await res.json()) as Record<string, unknown>;
+    return Object.keys(data)
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort()
+      .flatMap((k) => ((data[k] as { slots?: string[] })?.slots ?? []).slice().sort());
+  } catch (err) {
+    console.error("GHL free-slots error:", err);
+    return [];
+  }
+}
+
+export async function upsertContact(lead: LeadData, tags: string[]): Promise<string> {
+  const res = await fetch(`${BASE}/contacts/upsert`, {
+    method: "POST",
+    headers: headers("2021-07-28"),
+    body: JSON.stringify({
+      locationId: env("GHL_LOCATION_ID"),
+      firstName: lead.firstName,
+      lastName: lead.lastName,
+      email: lead.email,
+      phone: lead.phone,
+      tags,
+      source: "Christmas Glow Plan App",
+    }),
+  });
+  if (!res.ok) throw new Error(`GHL upsert contact failed: ${res.status}`);
+  const data = await res.json();
+  return data.contact.id as string;
+}
+
+export async function createAppointment(
+  contactId: string,
+  startIso: string,
+  title: string
+): Promise<{ ok: true; id: string } | { ok: false; slotTaken: boolean }> {
+  const minutes = Number(process.env.GHL_CONSULT_MINUTES) || 30;
+  const start = new Date(startIso);
+  const end = new Date(start.getTime() + minutes * 60 * 1000);
+  const res = await fetch(`${BASE}/calendars/events/appointments`, {
+    method: "POST",
+    headers: headers("2021-04-15"),
+    body: JSON.stringify({
+      calendarId: env("GHL_CONSULT_CALENDAR_ID"),
+      locationId: env("GHL_LOCATION_ID"),
+      contactId,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+      title,
+      appointmentStatus: "confirmed",
+    }),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    return { ok: true, id: (data.id ?? data.appointment?.id ?? "") as string };
+  }
+  const text = await res.text();
+  console.error("GHL create appointment failed:", res.status, text.slice(0, 300));
+  return { ok: false, slotTaken: res.status >= 400 && res.status < 500 && /slot|availab/i.test(text) };
+}
+
+export async function addNote(contactId: string, body: string): Promise<void> {
+  const res = await fetch(`${BASE}/contacts/${contactId}/notes`, {
+    method: "POST",
+    headers: headers("2021-07-28"),
+    body: JSON.stringify({ body }),
+  });
+  if (!res.ok) console.error("GHL add note failed:", res.status);
+}

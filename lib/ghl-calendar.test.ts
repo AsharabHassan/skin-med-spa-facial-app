@@ -1,0 +1,53 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { getFreeSlots, createAppointment } from "./ghl-calendar";
+
+const fetchMock = vi.fn();
+vi.stubGlobal("fetch", fetchMock);
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  process.env.GHL_API_KEY = "k";
+  process.env.GHL_LOCATION_ID = "loc";
+  process.env.GHL_CONSULT_CALENDAR_ID = "cal";
+  delete process.env.GHL_CONSULT_MINUTES;
+});
+
+describe("getFreeSlots", () => {
+  it("flattens dates in order and ignores traceId", async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        "2026-12-10": { slots: ["2026-12-10T09:00:00-06:00"] },
+        "2026-12-09": { slots: ["2026-12-09T10:30:00-06:00", "2026-12-09T11:00:00-06:00"] },
+        traceId: "t",
+      })
+    );
+    const slots = await getFreeSlots(0, 1);
+    expect(slots).toEqual(["2026-12-09T10:30:00-06:00", "2026-12-09T11:00:00-06:00", "2026-12-10T09:00:00-06:00"]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/calendars/cal/free-slots");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("timezone=America%2FChicago");
+  });
+
+  it("slots returns empty list on GHL error", async () => {
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await getFreeSlots(0, 1)).toEqual([]);
+  });
+});
+
+describe("createAppointment", () => {
+  it("books 30 minutes and keeps GHL's free-slot check on", async () => {
+    fetchMock.mockResolvedValue(json({ id: "appt1" }));
+    const r = await createAppointment("c1", "2026-12-09T10:30:00-06:00", "T");
+    expect(r).toEqual({ ok: true, id: "appt1" });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(new Date(body.endTime).getTime() - new Date(body.startTime).getTime()).toBe(30 * 60 * 1000);
+    expect(body).not.toHaveProperty("ignoreFreeSlotValidation");
+    expect(body).toMatchObject({ calendarId: "cal", locationId: "loc", contactId: "c1", appointmentStatus: "confirmed" });
+  });
+
+  it("reports a taken slot", async () => {
+    fetchMock.mockResolvedValue(json({ message: "The slot you have selected is no longer available" }, 400));
+    expect(await createAppointment("c1", "2026-12-09T10:30:00-06:00", "T")).toEqual({ ok: false, slotTaken: true });
+  });
+});
