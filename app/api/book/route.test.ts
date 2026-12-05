@@ -58,6 +58,14 @@ describe("POST /api/book", () => {
     expect(note.body).toContain("$1,797");
   });
 
+  it("records the chosen package in the note and the back office email", async () => {
+    ghl(() => json({ id: "appt1" }));
+    await POST(req(body({ tier: "ultimate" })));
+    const note = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/notes"))![1].body);
+    expect(note.body).toMatch(/^Package chosen: Ultimate/);
+    expect(emails().find((e) => e.contactId === "bo1").html).toContain("Ultimate package");
+  });
+
   it("book returns 409 when GHL rejects the slot", async () => {
     ghl(() => json({ message: "slot not available" }, 422));
     const res = await POST(req(body()));

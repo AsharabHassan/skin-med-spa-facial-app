@@ -40,6 +40,16 @@ describe("POST /api/leads", () => {
     expect(payload).not.toHaveProperty("recommendation_1_name");
   });
 
+  it("sends all three packages to the webhook", async () => {
+    await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: true, glow }));
+    const payload = JSON.parse(webhookCall()[1].body);
+    expect(payload.package_essential_total).toBe("$149");
+    expect(payload.package_essential_items).toBe("Pigment Control Peel");
+    expect(payload.package_recommended_total).toBe("$1,946");
+    expect(payload.package_ultimate_total).toBe("$2,145");
+    expect(payload.package_ultimate_items).toContain("Fotona 2D Laser Facial");
+  });
+
   it("marks a no-photo lead with the visitor's answers", async () => {
     const answers = { mainConcern: "dark-spots", skinFeel: "dry", ageBand: "40-49" };
     await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: false, glow, answers }));

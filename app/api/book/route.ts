@@ -10,6 +10,7 @@ import { planSummaryText } from "@/lib/glow/summary";
 import { planContactFields, planEmailHtml } from "@/lib/glow/ghl-fields";
 import { sealPlan } from "@/lib/glow/plan-link";
 import type { TreatmentId } from "@/lib/glow/menu";
+import { tierName } from "@/lib/glow/packages";
 
 const LEAD_TAG = "christmas-glow-2026";
 const BOOKED_TAG = "online-consultation-booked";
@@ -27,6 +28,7 @@ const bodySchema = z.object({
   picks: z.array(z.object({ id: z.string(), reason: z.string().max(400) })).max(8).default([]),
   tickedAddOns: z.array(z.string()).max(4).default([]),
   summary: z.string().max(1200).default(""),
+  tier: z.enum(["essential", "recommended", "ultimate"]).default("recommended"),
 });
 
 export async function POST(req: NextRequest) {
@@ -41,7 +43,8 @@ export async function POST(req: NextRequest) {
   }
   if (!parsed.success) return NextResponse.json({ error: "bad-request" }, { status: 400 });
 
-  const { startTime, lead, picks, tickedAddOns, summary } = parsed.data;
+  const { startTime, lead, picks, tickedAddOns, summary, tier } = parsed.data;
+  const packageName = tierName(tier);
   if (Date.parse(startTime) <= Date.now()) {
     return NextResponse.json({ error: "bad-request" }, { status: 400 });
   }
@@ -58,8 +61,10 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: "booking-failed" }, { status: 502 });
     }
     await addTags(contactId, [BOOKED_TAG]);
-    await addNote(contactId, planSummaryText(plan, tickedAddOns, summary));
-    await sendBookingEmails({ contactId, lead, startTime, plan, tickedAddOns, pdfUrl });
+    await addNote(contactId, `Package chosen: ${packageName}
+
+${planSummaryText(plan, tickedAddOns, summary)}`);
+    await sendBookingEmails({ contactId, lead, startTime, plan, tickedAddOns, pdfUrl, packageName });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Booking error:", err);
@@ -74,6 +79,7 @@ async function sendBookingEmails(i: {
   plan: ReturnType<typeof buildPlan>;
   tickedAddOns: string[];
   pdfUrl: string;
+  packageName: string;
 }): Promise<void> {
   try {
     const [day] = groupSlotsByDay([i.startTime]);
@@ -94,7 +100,7 @@ async function sendBookingEmails(i: {
       phone: i.lead.phone,
       email: i.lead.email,
       when,
-      total: formatUsd(i.plan.total),
+      total: `${formatUsd(i.plan.total)} (${i.packageName} package)`,
       planHtml,
       pdfUrl: i.pdfUrl,
     });

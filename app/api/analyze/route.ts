@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     const message = await anthropic.messages.create({
       model: MODEL,
-      max_tokens: 2048,
+      max_tokens: 3500,
       messages: [{ role: "user", content }],
     });
 
@@ -66,7 +66,15 @@ export async function POST(req: NextRequest) {
       return fail(500, "Analysis failed. Please try again.");
     }
 
-    return NextResponse.json({ result: { ...result.data, picks: guardPicks(result.data.picks) } });
+    const r = result.data;
+    return NextResponse.json({
+      result: {
+        ...r,
+        picks: guardPicks(r.picks),
+        ...(r.essential && { essential: guardPicks(r.essential) }),
+        ...(r.ultimate && { ultimate: guardPicks(r.ultimate) }),
+      },
+    });
   } catch (error) {
     console.error("Analysis error:", error);
     return fail(500, "Analysis failed. Please try again.");

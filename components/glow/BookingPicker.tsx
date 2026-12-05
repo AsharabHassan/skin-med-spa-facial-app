@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { groupSlotsByDay } from "@/lib/glow/time";
+import { planInputs, tierName } from "@/lib/glow/packages";
 
 type Status = "loading" | "ready" | "empty" | "booking" | "booked";
 
@@ -48,8 +49,8 @@ export default function BookingPicker() {
         body: JSON.stringify({
           startTime: chosen,
           lead: state.leadData,
-          picks: state.glow?.picks ?? [],
-          tickedAddOns: state.tickedAddOns,
+          ...(state.glow ? planInputs(state.glow, state.tier, state.tickedAddOns) : { picks: [], tickedAddOns: [] }),
+          tier: state.tier,
           summary: state.glow?.overallSummary ?? "",
         }),
       });
@@ -77,12 +78,12 @@ export default function BookingPicker() {
     const [day] = groupSlotsByDay([state.booking.startTime]);
     return (
       <section className="rounded-[18px] bg-pine text-white p-6 space-y-2" data-testid="booking-success" id="book" aria-live="polite">
-        <p className="text-[14px] font-semibold text-white/80">Free online consultation booked</p>
+        <p className="text-[14px] font-semibold text-white/80">{tierName(state.tier)} package reserved</p>
         <h2 className="font-heading text-[1.7rem] leading-tight">
           You&apos;re booked for {day.dayLabel} at {day.slots[0].timeLabel} CT.
         </h2>
         <p className="text-[15px] text-white/85 leading-relaxed">
-          We&apos;ll confirm by text and email. Keep your plan handy: your skin consultant will go through it with you.
+          Your skin consultant will call you then to confirm your package and book your first treatment. We&apos;ll confirm by email.
         </p>
       </section>
     );
@@ -93,9 +94,10 @@ export default function BookingPicker() {
   return (
     <section className="rounded-[18px] bg-white border border-line p-5 space-y-5 scroll-mt-6" id="book" aria-labelledby="book-title">
       <div className="space-y-1">
-        <h2 id="book-title" className="font-heading text-[1.6rem] leading-tight text-dark">Book your free online consultation</h2>
+        <h2 id="book-title" className="font-heading text-[1.6rem] leading-tight text-dark">Reserve your {tierName(state.tier)} package</h2>
         <p className="text-[14px] text-gray">
-          {minutes ? `${minutes} minutes with a skin consultant. ` : ""}Free, no obligation. Times are Central Time.
+          Pick a time for a free {minutes ? `${minutes}-minute ` : ""}call. Your skin consultant confirms your package,
+          holds your Christmas prices and books your first treatment. Times are Central Time.
         </p>
       </div>
 

@@ -21,6 +21,7 @@ export function fromSaved(raw: string | null): AppState | null {
       glow: s.glow,
       leadData: s.leadData,
       tickedAddOns: Array.isArray(s.tickedAddOns) ? s.tickedAddOns : [],
+      tier: ["essential", "recommended", "ultimate"].includes(s.tier) ? s.tier : "recommended",
       booking: s.booking ?? null,
     };
   } catch {

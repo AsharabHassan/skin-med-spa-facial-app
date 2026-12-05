@@ -37,6 +37,17 @@ describe("POST /api/analyze", () => {
     expect((await res.json()).result.picks[0].id).toBe("pigment-control-peel");
   });
 
+  it("applies the copy guard to the essential and ultimate packages", async () => {
+    const json = JSON.parse(goodJson);
+    json.essential = [{ id: "pigment-control-peel", reason: "Guaranteed results." }];
+    json.ultimate = [{ id: "ipl-photofacial", reason: "Clear by Christmas." }];
+    create.mockResolvedValue({ content: [{ type: "text", text: JSON.stringify(json) }] });
+    const res = await POST(req({ answers: { mainConcern: "dark-spots", skinFeel: "dry", ageBand: "40-49" } }));
+    const { result } = await res.json();
+    expect(result.essential[0].reason).not.toMatch(/guarantee/i);
+    expect(result.ultimate[0].reason).not.toMatch(/christmas/i);
+  });
+
   it("returns 400 when neither photo nor answers are sent", async () => {
     const res = await POST(req({}));
     expect(res.status).toBe(400);

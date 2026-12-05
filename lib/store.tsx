@@ -5,6 +5,7 @@ import { STORAGE_KEY, fromSaved, toSaved } from "./persist";
 import { AppState, Screen, LeadData } from "./types";
 import type { GlowAnalysis, QuizAnswers } from "./glow/schema";
 import type { TreatmentId } from "./glow/menu";
+import type { Tier } from "./glow/packages";
 
 type Action =
   | { type: "SET_SCREEN"; screen: Screen }
@@ -13,6 +14,7 @@ type Action =
   | { type: "SET_GLOW"; glow: GlowAnalysis }
   | { type: "SET_LEAD"; lead: LeadData }
   | { type: "TOGGLE_ADD_ON"; id: TreatmentId }
+  | { type: "SET_TIER"; tier: Tier }
   | { type: "SET_BOOKING"; startTime: string }
   | { type: "RESTORE"; state: AppState }
   | { type: "RESET" };
@@ -24,6 +26,7 @@ const initialState: AppState = {
   glow: null,
   leadData: null,
   tickedAddOns: [],
+  tier: "recommended",
   booking: null,
 };
 
@@ -46,6 +49,8 @@ function reducer(state: AppState, action: Action): AppState {
           ? state.tickedAddOns.filter((id) => id !== action.id)
           : [...state.tickedAddOns, action.id],
       };
+    case "SET_TIER":
+      return { ...state, tier: action.tier };
     case "SET_BOOKING":
       return { ...state, booking: { startTime: action.startTime } };
     case "RESTORE":

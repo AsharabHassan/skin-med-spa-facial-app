@@ -1,3 +1,4 @@
+import { buildPackages, TIERS } from "@/lib/glow/packages";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
@@ -45,6 +46,16 @@ export async function POST(req: NextRequest) {
       ? planSummaryText(plan, [], glow?.overallSummary ?? "")
       : "NO PLAN: the skin scan did not complete. Ask about their skin goals on the consultation.";
 
+    const packages = glow ? buildPackages(glow) : null;
+    const packageFields: Record<string, string> = {};
+    for (const t of TIERS) {
+      const p = packages?.[t.id];
+      if (!p) continue;
+      const lines = [...p.plan.beforeChristmas, ...p.plan.fromJanuary, ...p.plan.addOns.filter((l) => p.picks.some((x) => x.id === l.id))];
+      packageFields[`package_${t.id}_total`] = formatUsd(p.plan.total);
+      packageFields[`package_${t.id}_items`] = lines.map((l) => l.name).join(", ");
+    }
+
     const payload = {
       firstName,
       lastName,
@@ -62,6 +73,7 @@ export async function POST(req: NextRequest) {
       quiz_skin_feel: answers?.skinFeel ?? null,
       quiz_age_band: answers?.ageBand ?? null,
       ...dimensionFields,
+      ...packageFields,
       meta_pixel_id: process.env.NEXT_PUBLIC_META_PIXEL_ID || null,
       meta_event_id: metaEventId ?? null,
       meta_event_name: "Lead",

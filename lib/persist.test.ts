@@ -15,6 +15,11 @@ describe("plan persistence", () => {
     expect(back.tickedAddOns).toEqual(["ipl-photofacial"]);
     expect(back.imageDataUrl).toBeNull();
   });
+  it("keeps the chosen package, and defaults to recommended", () => {
+    expect(fromSaved(toSaved({ ...state, tier: "ultimate" }))!.tier).toBe("ultimate");
+    expect(fromSaved(toSaved(state))!.tier).toBe("recommended");
+    expect(fromSaved(toSaved({ ...state, tier: "bogus" }))!.tier).toBe("recommended");
+  });
   it("ignores saved state from before the plan screen", () => {
     expect(fromSaved(toSaved({ ...state, screen: "capture", glow: null }))).toBeNull();
   });

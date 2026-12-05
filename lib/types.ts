@@ -1,5 +1,6 @@
 import type { GlowAnalysis, QuizAnswers } from "./glow/schema";
 import type { TreatmentId } from "./glow/menu";
+import type { Tier } from "./glow/packages";
 
 export type Screen =
   | "landing"
@@ -32,5 +33,7 @@ export interface AppState {
   glow: GlowAnalysis | null;
   leadData: LeadData | null;
   tickedAddOns: TreatmentId[];
+  /** Chosen package; Recommended until the visitor picks another. */
+  tier: Tier;
   booking: { startTime: string } | null;
 }

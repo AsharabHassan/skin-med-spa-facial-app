@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/lib/store";
-import { buildPlan, formatUsd, PlanLine } from "@/lib/glow/plan";
+import { formatUsd, PlanLine } from "@/lib/glow/plan";
+import { buildPackages, packageView, planInputs, TIERS, tierName } from "@/lib/glow/packages";
 import { ANNUAL_RESET } from "@/lib/glow/menu";
 import { DISCLAIMER, PRICE_HOLD_LINE } from "@/lib/glow/copy";
 import BookingPicker from "@/components/glow/BookingPicker";
@@ -79,15 +80,19 @@ export default function PlanScreen() {
     return () => io.disconnect();
   }, [glow]);
 
-  const plan = useMemo(() => (glow ? buildPlan(glow.picks, tickedAddOns) : null), [glow, tickedAddOns]);
-  if (!glow || !plan) return null;
+  const tier = state.tier;
+  const packages = useMemo(() => (glow ? buildPackages(glow) : null), [glow]);
+  const plan = useMemo(() => (glow ? packageView(glow, tier, tickedAddOns) : null), [glow, tier, tickedAddOns]);
+  if (!glow || !plan || !packages) return null;
 
+  const chosen = planInputs(glow, tier, tickedAddOns);
   const pdfPayload = JSON.stringify({
     firstName: leadData?.firstName ?? "",
-    picks: glow.picks,
-    tickedAddOns,
+    picks: chosen.picks,
+    tickedAddOns: chosen.tickedAddOns,
     summary: glow.overallSummary,
   });
+  const packageLabel = `${tierName(tier)} package`;
   const name = leadData?.firstName?.trim();
 
   return (
@@ -123,6 +128,42 @@ export default function PlanScreen() {
         </ul>
       </section>
 
+      {/* Three packages. Recommended is picked by default. */}
+      <section className="space-y-3" aria-labelledby="packages-title">
+        <h2 id="packages-title" className="font-heading text-[1.5rem] leading-tight text-dark">Choose your package</h2>
+        <div role="radiogroup" aria-labelledby="packages-title" className="grid grid-cols-3 gap-2 pt-3">
+          {TIERS.map((t) => {
+            const on = tier === t.id;
+            const p = packages[t.id];
+            const count = p.picks.length;
+            return (
+              <button
+                key={t.id}
+                role="radio"
+                aria-checked={on}
+                data-testid={`package-${t.id}`}
+                onClick={() => dispatch({ type: "SET_TIER", tier: t.id })}
+                className={`relative rounded-[14px] border-[1.5px] px-2 pt-4 pb-3 text-center transition-colors ${
+                  on ? "border-pink bg-blush" : "border-line bg-white hover:border-pink"
+                }`}
+              >
+                {t.id === "recommended" && (
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-pine px-2 py-0.5 text-[11px] font-bold text-white">
+                    Most popular
+                  </span>
+                )}
+                <span className="block font-heading text-[14px] text-dark">{t.name}</span>
+                <span className="block font-heading text-[20px] text-dark tabular-nums mt-1">{formatUsd(p.plan.total)}</span>
+                <span className="block text-[12px] text-gray mt-0.5">
+                  {count} {count === 1 ? "treatment" : "treatments"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[14px] text-gray">{TIERS.find((t) => t.id === tier)!.tagline}.</p>
+      </section>
+
       {/* The plan: printed like a Christmas menu card */}
       <motion.article
         initial={{ opacity: 0, y: 14 }}
@@ -134,7 +175,7 @@ export default function PlanScreen() {
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 rounded-t-[6px] bg-[repeating-linear-gradient(90deg,#A8325A_0_14px,#24594F_14px_28px)]" />
         <div className="text-center space-y-1">
           <p className="font-heading text-[13px] text-gray">SKIN Med Spa &amp; Laser</p>
-          <h2 className="font-heading text-[1.65rem] leading-tight text-dark">Christmas Glow Plan</h2>
+          <h2 className="font-heading text-[1.65rem] leading-tight text-dark">{packageLabel}</h2>
           {name && <p className="text-[13px] text-gray">Prepared for {name}</p>}
         </div>
 
@@ -148,8 +189,9 @@ export default function PlanScreen() {
           </Season>
         )}
 
+        {plan.extras.length > 0 && (
         <Season title="Add to your plan" note="Optional, or as a gift">
-          {plan.addOns.map((l) => {
+          {plan.extras.map((l) => {
             const on = tickedAddOns.includes(l.id);
             return (
               <button
@@ -177,10 +219,11 @@ export default function PlanScreen() {
             );
           })}
         </Season>
+        )}
 
         <div className="border-t-2 border-dark pt-4 space-y-3">
           <div className="flex items-baseline justify-between">
-            <span className="font-heading text-[20px] text-dark">Your plan</span>
+            <span className="font-heading text-[20px] text-dark">{packageLabel}</span>
             <span className="font-heading text-[2rem] leading-none text-pink tabular-nums" data-testid="plan-total">
               {formatUsd(plan.total)}
             </span>
@@ -189,6 +232,7 @@ export default function PlanScreen() {
           <p className="text-[13px] text-gray">
             Want the whole year covered? Ask about the {ANNUAL_RESET.name} ({formatUsd(ANNUAL_RESET.price)}) at your consultation.
           </p>
+          <a href="#book" className="btn-pink" data-testid="book-package">Book this package</a>
         </div>
       </motion.article>
 
@@ -213,10 +257,10 @@ export default function PlanScreen() {
         <div className="fixed inset-x-0 bottom-0 z-30 bg-snow/95 backdrop-blur border-t border-line">
           <div className="max-w-[440px] mx-auto px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-center gap-4">
             <div className="flex-shrink-0">
-              <p className="text-[12px] text-gray leading-none">Your plan</p>
+              <p className="text-[12px] text-gray leading-none">{tierName(tier)}</p>
               <p className="font-heading text-[20px] text-dark tabular-nums">{formatUsd(plan.total)}</p>
             </div>
-            <a href="#book" className="btn-pink flex-1">Book free consultation</a>
+            <a href="#book" className="btn-pink flex-1 whitespace-nowrap">Book this package</a>
           </div>
         </div>
       )}
