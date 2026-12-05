@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { addNote, addTags, createAppointment, upsertContact } from "@/lib/ghl-calendar";
+import { addNote, addTags, createAppointment, sendEmail, upsertContact } from "@/lib/ghl-calendar";
+import { bookedEmail, backOfficeEmail } from "@/lib/glow/emails";
+import { groupSlotsByDay } from "@/lib/glow/time";
+import { formatUsd } from "@/lib/glow/plan";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { buildPlan } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
-import { planContactFields } from "@/lib/glow/ghl-fields";
+import { planContactFields, planEmailHtml } from "@/lib/glow/ghl-fields";
 import { sealPlan } from "@/lib/glow/plan-link";
 import type { TreatmentId } from "@/lib/glow/menu";
 
@@ -56,9 +59,53 @@ export async function POST(req: NextRequest) {
     }
     await addTags(contactId, [BOOKED_TAG]);
     await addNote(contactId, planSummaryText(plan, tickedAddOns, summary));
+    await sendBookingEmails({ contactId, lead, startTime, plan, tickedAddOns, pdfUrl });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Booking error:", err);
     return NextResponse.json({ error: "booking-failed" }, { status: 502 });
+  }
+}
+
+async function sendBookingEmails(i: {
+  contactId: string;
+  lead: { firstName: string; lastName: string; email: string; phone: string; marketingConsent: boolean };
+  startTime: string;
+  plan: ReturnType<typeof buildPlan>;
+  tickedAddOns: string[];
+  pdfUrl: string;
+}): Promise<void> {
+  try {
+    const [day] = groupSlotsByDay([i.startTime]);
+    const when = `${day.dayLabel} at ${day.slots[0].timeLabel} CT`;
+    const planHtml = planEmailHtml(i.plan, i.tickedAddOns);
+
+    const mine = bookedEmail({ firstName: i.lead.firstName, when, phone: i.lead.phone, planHtml, pdfUrl: i.pdfUrl });
+    await sendEmail({ contactId: i.contactId, subject: mine.subject, html: mine.html, attachments: [i.pdfUrl] });
+
+    const office = process.env.BACK_OFFICE_EMAIL;
+    if (!office) return;
+    const officeId = await upsertContact(
+      { firstName: "SKIN", lastName: "Back Office", email: office, phone: "", marketingConsent: false },
+      ["internal-back-office"]
+    );
+    const mail = backOfficeEmail({
+      name: `${i.lead.firstName} ${i.lead.lastName}`.trim(),
+      phone: i.lead.phone,
+      email: i.lead.email,
+      when,
+      total: formatUsd(i.plan.total),
+      planHtml,
+      pdfUrl: i.pdfUrl,
+    });
+    await sendEmail({
+      contactId: officeId,
+      subject: mail.subject,
+      html: mail.html,
+      attachments: [i.pdfUrl],
+      sendAt: new Date(Date.parse(i.startTime) - 15 * 60 * 1000),
+    });
+  } catch (err) {
+    console.error("Booking emails failed:", err);
   }
 }

@@ -20,8 +20,10 @@ const body = (over: Record<string, unknown> = {}) => ({
 const req = (b: unknown) => new Request("http://x/api/book", { method: "POST", body: JSON.stringify(b) }) as any;
 
 function ghl(makeAppointmentResponse: () => Response) {
-  fetchMock.mockImplementation(async (url: string) => {
-    if (url.includes("/contacts/upsert")) return json({ contact: { id: "c1" } });
+  fetchMock.mockImplementation(async (url: string, init?: any) => {
+    if (url.includes("/contacts/upsert"))
+      return json({ contact: { id: JSON.parse(init.body).email === "office@example.com" ? "bo1" : "c1" } });
+    if (url.includes("/conversations/messages")) return json({ messageId: "m1" });
     if (url.includes("/appointments")) return makeAppointmentResponse();
     if (url.includes("/notes")) return json({ note: { id: "n1" } });
     if (url.includes("/tags")) return json({ tags: [] });
@@ -36,7 +38,11 @@ beforeEach(() => {
   process.env.GHL_API_KEY = "k";
   process.env.GHL_LOCATION_ID = "loc";
   process.env.GHL_CONSULT_CALENDAR_ID = "cal";
+  process.env.BACK_OFFICE_EMAIL = "office@example.com";
 });
+
+const emails = () =>
+  fetchMock.mock.calls.filter((c) => String(c[0]).includes("/conversations/messages")).map((c) => JSON.parse(c[1].body));
 
 describe("POST /api/book", () => {
   it("books, tags the contact and writes the plan note", async () => {
@@ -78,5 +84,39 @@ describe("POST /api/book", () => {
     const res = await POST(req(body({ startTime: "2020-01-01T10:00:00Z" })));
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("emails the visitor a booking confirmation with their plan", async () => {
+    ghl(() => json({ id: "appt1" }));
+    await POST(req(body()));
+    const mine = emails().find((e) => e.contactId === "c1");
+    expect(mine.subject).toMatch(/^You're booked/);
+    expect(mine.html).toContain("Fotona 4D Facelift");
+    expect(mine.html).toMatch(/\/api\/plan-pdf\//);
+  });
+
+  it("schedules the back office reminder with the plan 15 minutes before the consultation", async () => {
+    ghl(() => json({ id: "appt1" }));
+    await POST(req(body()));
+    const office = emails().find((e) => e.contactId === "bo1");
+    expect(office.subject).toMatch(/^In 15 min: Ana Lopez/);
+    expect(office.html).toContain("Fotona 4D Facelift");
+    expect(office.scheduledTimestamp).toBe(Math.floor((Date.parse(future) - 15 * 60 * 1000) / 1000));
+  });
+
+  it("sends no emails when the slot was taken", async () => {
+    ghl(() => json({ message: "slot not available" }, 422));
+    await POST(req(body()));
+    expect(emails()).toHaveLength(0);
+  });
+
+  it("still confirms the booking when the emails fail", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("/contacts/upsert")) return json({ contact: { id: "c1" } });
+      if (url.includes("/appointments")) return json({ id: "appt1" });
+      if (url.includes("/conversations/messages")) return json({ message: "no" }, 401);
+      return json({});
+    });
+    expect((await POST(req(body()))).status).toBe(200);
   });
 });

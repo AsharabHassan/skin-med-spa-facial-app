@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getFreeSlots, createAppointment } from "./ghl-calendar";
+import { getFreeSlots, createAppointment, sendEmail, upsertContact } from "./ghl-calendar";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -57,5 +57,43 @@ describe("createAppointment", () => {
   it("reports a taken slot", async () => {
     fetchMock.mockResolvedValue(json({ message: "The slot you have selected is no longer available" }, 400));
     expect(await createAppointment("c1", "2026-12-09T10:30:00-06:00", "T")).toEqual({ ok: false, slotTaken: true });
+  });
+});
+
+describe("sendEmail", () => {
+  it("sends an email to the contact through GHL conversations", async () => {
+    fetchMock.mockResolvedValue(json({ messageId: "m1" }));
+    const ok = await sendEmail({ contactId: "c1", subject: "S", html: "<p>h</p>", attachments: ["https://a/x.pdf"] });
+    expect(ok).toBe(true);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/conversations/messages");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ type: "Email", contactId: "c1", subject: "S", html: "<p>h</p>", attachments: ["https://a/x.pdf"] });
+    expect(body).not.toHaveProperty("scheduledTimestamp");
+  });
+  it("schedules a future email in unix seconds", async () => {
+    fetchMock.mockResolvedValue(json({ messageId: "m1" }));
+    const at = new Date(Date.now() + 3600_000);
+    await sendEmail({ contactId: "c1", subject: "S", html: "h", sendAt: at });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.scheduledTimestamp).toBe(Math.floor(at.getTime() / 1000));
+  });
+  it("sends now when the scheduled time has already passed", async () => {
+    fetchMock.mockResolvedValue(json({ messageId: "m1" }));
+    await sendEmail({ contactId: "c1", subject: "S", html: "h", sendAt: new Date(Date.now() - 60_000) });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("scheduledTimestamp");
+  });
+  it("returns false and never throws when GHL fails", async () => {
+    fetchMock.mockResolvedValue(json({ message: "no" }, 401));
+    expect(await sendEmail({ contactId: "c1", subject: "S", html: "h" })).toBe(false);
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await sendEmail({ contactId: "c1", subject: "S", html: "h" })).toBe(false);
+  });
+});
+
+describe("upsertContact", () => {
+  it("leaves out an empty phone (back office contact)", async () => {
+    fetchMock.mockResolvedValue(json({ contact: { id: "bo1" } }));
+    await upsertContact({ firstName: "SKIN", lastName: "Back Office", email: "o@x.co", phone: "", marketingConsent: false }, ["t"]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("phone");
   });
 });

@@ -52,7 +52,7 @@ export async function upsertContact(lead: LeadData, tags: string[], customFields
       firstName: lead.firstName,
       lastName: lead.lastName,
       email: lead.email,
-      phone: lead.phone,
+      ...(lead.phone ? { phone: lead.phone } : {}),
       tags,
       ...(customFields.length ? { customFields } : {}),
       source: "Christmas Glow Plan App",
@@ -109,4 +109,34 @@ export async function addTags(contactId: string, tags: string[]): Promise<void> 
     body: JSON.stringify({ tags }),
   });
   if (!res.ok) console.error("GHL add tags failed:", res.status);
+}
+
+/** Sends (or schedules) an email to a contact through GHL conversations. Never throws. */
+export async function sendEmail(input: {
+  contactId: string;
+  subject: string;
+  html: string;
+  attachments?: string[];
+  sendAt?: Date;
+}): Promise<boolean> {
+  try {
+    const later = input.sendAt && input.sendAt.getTime() > Date.now() + 60_000;
+    const res = await fetch(`${BASE}/conversations/messages`, {
+      method: "POST",
+      headers: headers("2021-04-15"),
+      body: JSON.stringify({
+        type: "Email",
+        contactId: input.contactId,
+        subject: input.subject,
+        html: input.html,
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+        ...(later ? { scheduledTimestamp: Math.floor(input.sendAt!.getTime() / 1000) } : {}),
+      }),
+    });
+    if (!res.ok) console.error("GHL send email failed:", res.status);
+    return res.ok;
+  } catch (err) {
+    console.error("GHL send email error:", err);
+    return false;
+  }
 }

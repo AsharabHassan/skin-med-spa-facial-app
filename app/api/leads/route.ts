@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
-import { planContactFields } from "@/lib/glow/ghl-fields";
+import { planContactFields, planEmailHtml } from "@/lib/glow/ghl-fields";
+import { planEmail } from "@/lib/glow/emails";
 import { sealPlan } from "@/lib/glow/plan-link";
-import { upsertContact } from "@/lib/ghl-calendar";
+import { sendEmail, upsertContact } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
 function sha256(value: string): string {
@@ -77,18 +78,20 @@ export async function POST(req: NextRequest) {
       submittedAt: new Date().toISOString(),
     };
 
-    // Save the plan + its PDF link on the GHL contact and tag it: the GHL
-    // "Christmas Glow – Send plan" workflow emails it to the visitor.
+    // Save the plan + its PDF link on the GHL contact, then email the plan
+    // (with the PDF) to the visitor through GHL conversations.
     if (glow && plan && process.env.GHL_API_KEY) {
       try {
         const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({
           firstName, picks: glow.picks, tickedAddOns: [], summary: glow.overallSummary ?? "",
         })}`;
-        await upsertContact(
+        const contactId = await upsertContact(
           { firstName, lastName, email, phone, marketingConsent },
           ["christmas-glow-2026"],
           planContactFields({ plan, tickedAddOns: [], summary: glow.overallSummary ?? "", pdfUrl })
         );
+        const mail = planEmail({ firstName, planHtml: planEmailHtml(plan, []), pdfUrl });
+        await sendEmail({ contactId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
       } catch (err) {
         console.error("GHL plan save failed:", err);
       }

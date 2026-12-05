@@ -63,4 +63,14 @@ describe("POST /api/leads", () => {
     const res = await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "1", marketingConsent: true, glow }));
     expect((await res.json()).success).toBe(true);
   });
+
+  it("emails the visitor their plan with the PDF through GHL", async () => {
+    await POST(req({ firstName: "Ana", lastName: "L", email: "a@b.co", phone: "2145550100", marketingConsent: true, glow }));
+    const call = fetchMock.mock.calls.find((c: any) => String(c[0]).includes("/conversations/messages")) as any;
+    const email = JSON.parse(call[1].body);
+    expect(email.contactId).toBe("c1");
+    expect(email.subject).toBe("Your Christmas Glow Plan, Ana");
+    expect(email.html).toContain("Pigment Control Peel");
+    expect(email.attachments[0]).toMatch(/\/api\/plan-pdf\//);
+  });
 });
