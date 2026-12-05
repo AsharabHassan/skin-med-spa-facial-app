@@ -9,25 +9,22 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        pink: {
-          DEFAULT: "#F48FB1",
-          dark: "#DB7698",
-        },
-        coral: "#F9A392",
-        teal: {
-          DEFAULT: "#8ED4CC",
-          dark: "#6BC4BA",
-        },
-        dark: "#323232",
-        gray: {
-          DEFAULT: "#9E9E9E",
-        },
-        blush: "#FFF0F5",
+        // Christmas Glow palette, built from the clinic's blossom pink
+        pink: { DEFAULT: "#A8325A", dark: "#8A2549" },   // berry: actions and accents
+        blossom: "#F48FB1",                               // the clinic's brand pink, decoration only
+        coral: "#F3B7A6",
+        teal: { DEFAULT: "#24594F", dark: "#1B463F" },    // pine: before Christmas, booked
+        pine: "#24594F",
+        dark: "#2B2026",                                  // ink
+        gray: { DEFAULT: "#6F6168" },                     // mist: secondary text (AA on snow)
+        blush: "#FBEFF3",
+        snow: "#FCF7F8",
+        line: "#ECDDE3",
       },
       fontFamily: {
         heading: ["var(--font-castoro)", "Georgia", "serif"],
         body: ["var(--font-mulish)", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "monospace"],
+        mono: ["var(--font-mulish)", "sans-serif"],
       },
       animation: {
         scan: "scan 2.8s ease-in-out infinite",

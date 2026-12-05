@@ -24,7 +24,7 @@ const AWARDS = [
 export default function AwardsStrip() {
   return (
     <div className="w-full space-y-2">
-      <p className="label-xs text-center">Awards & Recognition</p>
+      <h2 className="font-heading text-[1.35rem] text-dark">Voted best in McKinney</h2>
       <div className="flex items-center justify-around gap-3">
         {AWARDS.map((award) => (
           <div key={award.alt} className="flex items-center justify-center">

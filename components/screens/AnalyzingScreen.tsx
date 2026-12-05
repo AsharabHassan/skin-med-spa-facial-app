@@ -7,11 +7,11 @@ import { REVIEWS } from "@/lib/reviews";
 import { fallbackAnalysis } from "@/lib/glow/fallback";
 
 const DIMENSIONS = [
-  { id: "01", name: "TEXTURE & PORES" },
-  { id: "02", name: "TONE & PIGMENTATION" },
-  { id: "03", name: "ACNE & CONGESTION" },
-  { id: "04", name: "AGING & FIRMNESS" },
-  { id: "05", name: "HYDRATION & SENSITIVITY" },
+  { id: "01", name: "Texture & pores" },
+  { id: "02", name: "Tone & pigmentation" },
+  { id: "03", name: "Breakouts & congestion" },
+  { id: "04", name: "Lines & firmness" },
+  { id: "05", name: "Hydration & sensitivity" },
 ];
 
 export default function AnalyzingScreen() {
@@ -113,10 +113,7 @@ export default function AnalyzingScreen() {
       >
         {/* Top status bar */}
         <div className="flex items-center justify-between">
-          <span className="label-xs">Skin Analysis Engine</span>
-          <span className="font-mono text-[9px] text-pink/60 tracking-widest">
-            ANALYZING
-          </span>
+          <span className="label-xs">Your skin scan</span>
         </div>
 
         {/* Centre */}
@@ -128,7 +125,7 @@ export default function AnalyzingScreen() {
               </h2>
               <div className="flex gap-3 justify-center">
                 <button className="btn-pink px-6 py-3" onClick={runAnalysis}>
-                  Try Again →
+                  Try Again
                 </button>
                 <button
                   className="btn-outline px-6 py-3"
@@ -139,7 +136,7 @@ export default function AnalyzingScreen() {
               </div>
               {/* Never leave a visitor stuck: if the scan keeps failing, let them still request their plan */}
               <button
-                className="font-mono text-[10px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
+                className="font-mono text-[13px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
                 onClick={() => dispatch({ type: "SET_SCREEN", screen: "questions" })}
               >
                 Answer 3 quick questions instead
@@ -148,10 +145,10 @@ export default function AnalyzingScreen() {
           ) : (
             <div className="space-y-2">
               <h2 className="font-heading text-[3rem] font-light text-dark leading-none tracking-tight">
-                Analyzing
+                One moment
               </h2>
-              <p className="font-mono text-[10px] text-gray tracking-widest">
-                ASSESSING YOUR SKIN{dots}
+              <p className="font-mono text-[13px] text-gray">
+                Building your Christmas Glow Plan{dots}
               </p>
             </div>
           )}
@@ -179,10 +176,10 @@ export default function AnalyzingScreen() {
                 "{REVIEWS[activeReview].quote}"
               </p>
               <div className="flex items-center justify-between">
-                <span className="font-body text-[10px] font-600 text-dark/60">
+                <span className="font-body text-[13px] font-600 text-dark/60">
                   — {REVIEWS[activeReview].name}
                 </span>
-                <span className="font-mono text-[8px] text-pink/60 tracking-wide uppercase">
+                <span className="font-mono text-[12px] text-pink tracking-wide">
                   {REVIEWS[activeReview].treatment}
                 </span>
               </div>
@@ -205,8 +202,8 @@ export default function AnalyzingScreen() {
         </div>
 
         {/* Dimension readout */}
-        <div className="font-mono text-[11px] space-y-1.5">
-          <div className="text-gray/50 text-[9px] tracking-widest mb-3">SKIN DIMENSION SCAN</div>
+        <div className="font-mono text-[13px] space-y-1.5">
+          <div className="text-gray text-[12px] mb-3">What we check</div>
           {DIMENSIONS.map((dim, i) => {
             const isDone = i < activeDim;
             const isActive = i === activeDim;
@@ -217,15 +214,15 @@ export default function AnalyzingScreen() {
                 animate={{ opacity: isDone ? 0.4 : isActive ? 1 : 0.15 }}
                 transition={{ duration: 0.2 }}
               >
-                <span className="text-pink w-5 text-[9px]">{dim.id}</span>
-                <span className="text-[9px] tracking-widest" style={{ color: isActive ? "#F48FB1" : isDone ? "#323232" : "#ccc" }}>
+                <span className="text-pink w-5 text-[12px]">{dim.id}</span>
+                <span className="text-[12px]" style={{ color: isActive ? "#F48FB1" : isDone ? "#323232" : "#ccc" }}>
                   {dim.name}
                 </span>
-                <span className="flex-1 text-[9px] text-gray-200">
-                  {"·".repeat(10)}
+                <span className="flex-1 text-[12px] text-gray-200">
+                  
                 </span>
-                <span className="text-[9px] w-12 text-right" style={{ color: isDone ? "#8ED4CC" : isActive ? "#F48FB1" : "#e0e0e0" }}>
-                  {isDone ? "DONE" : isActive ? "SCAN" : "WAIT"}
+                <span className="text-[12px] w-12 text-right" style={{ color: isDone ? "#8ED4CC" : isActive ? "#F48FB1" : "#e0e0e0" }}>
+                  {isDone ? "Done" : isActive ? "Checking" : ""}
                 </span>
               </motion.div>
             );

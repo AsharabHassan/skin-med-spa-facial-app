@@ -16,7 +16,7 @@ function PhotoCell({ src, alt, fallbackGradient }: (typeof PHOTOS)[0]) {
   if (hasError) {
     return (
       <div className={`rounded-[10px] h-[120px] bg-gradient-to-br ${fallbackGradient} flex items-center justify-center`}>
-        <span className="text-white/70 font-mono text-[9px]">{alt}</span>
+        <span className="text-white/70 font-mono text-[12px]">{alt}</span>
       </div>
     );
   }
@@ -38,7 +38,7 @@ function PhotoCell({ src, alt, fallbackGradient }: (typeof PHOTOS)[0]) {
 export default function ClinicPhotoGrid() {
   return (
     <div className="space-y-3">
-      <p className="label-xs">Visit Our Clinic</p>
+      <h2 className="font-heading text-[1.35rem] text-dark">Inside the clinic</h2>
       <div className="grid grid-cols-2 gap-2">
         {PHOTOS.map((photo) => (
           <PhotoCell key={photo.alt} {...photo} />

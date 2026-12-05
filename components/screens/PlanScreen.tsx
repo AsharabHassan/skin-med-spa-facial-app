@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/lib/store";
 import { buildPlan, formatUsd, PlanLine } from "@/lib/glow/plan";
 import { ANNUAL_RESET } from "@/lib/glow/menu";
 import { DISCLAIMER, PRICE_HOLD_LINE } from "@/lib/glow/copy";
 import BookingPicker from "@/components/glow/BookingPicker";
+import StepBar from "@/components/glow/StepBar";
 import VideoTestimonials from "@/components/trust/VideoTestimonials";
 import BeforeAfter from "@/components/trust/BeforeAfter";
 import ClinicPhotoGrid from "@/components/trust/ClinicPhotoGrid";
@@ -18,35 +19,65 @@ const SEVERITY_PILL: Record<string, string> = {
   mild: "pill-mild",
   moderate: "pill-moderate",
 };
+const SEVERITY_LABEL: Record<string, string> = { healthy: "Looking good", mild: "Mild", moderate: "Worth treating" };
 
 function sessionsNote(l: PlanLine): string | null {
   if (l.sessions === 1) return null;
   if (l.paidSessions < l.sessions) return `${l.sessions} sessions for the price of ${l.paidSessions}`;
-  return `${l.sessions} sessions × ${formatUsd(l.unitPrice)}`;
+  return `${l.sessions} sessions at ${formatUsd(l.unitPrice)}`;
+}
+
+/** One menu line: serif name, dotted leader, price. */
+function MenuRow({ name, price, muted }: { name: string; price: string; muted?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className={`font-heading text-[18px] leading-snug ${muted ? "text-dark/70" : "text-dark"}`}>{name}</span>
+      <span aria-hidden="true" className="flex-1 min-w-[16px] border-b-2 border-dotted border-line translate-y-[-4px]" />
+      <span className={`font-heading text-[18px] tabular-nums ${muted ? "text-dark/70" : "text-dark"}`}>{price}</span>
+    </div>
+  );
 }
 
 function Line({ line }: { line: PlanLine }) {
   const note = sessionsNote(line);
   return (
-    <div className="py-3 border-b border-gray-100 last:border-b-0">
-      <div className="flex justify-between items-baseline gap-3">
-        <p className="font-heading text-[1.05rem] font-semibold text-dark">{line.name}</p>
-        <p className="font-mono text-[13px] text-dark flex-shrink-0">{formatUsd(line.lineTotal)}</p>
-      </div>
-      {note && <p className="font-mono text-[10px] text-gray mt-0.5">{note}</p>}
-      <p className="font-body text-[0.85rem] text-dark/60 mt-1 leading-relaxed">{line.reason}</p>
+    <div className="py-3">
+      <MenuRow name={line.name} price={formatUsd(line.lineTotal)} />
+      {note && <p className="text-[13px] font-semibold text-pine mt-0.5">{note}</p>}
+      <p className="text-[14px] text-gray leading-relaxed mt-1">{line.reason}</p>
     </div>
+  );
+}
+
+function Season({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-0.5">
+      <div className="flex items-baseline justify-between gap-3 border-b border-dark/80 pb-1.5">
+        <h3 className="font-heading text-[15px] text-dark">{title}</h3>
+        <span className="text-[12px] text-gray">{note}</span>
+      </div>
+      <div className="divide-y divide-line">{children}</div>
+    </section>
   );
 }
 
 export default function PlanScreen() {
   const { state, dispatch } = useApp();
   const { glow, leadData, imageDataUrl, tickedAddOns } = state;
-  const formRef = useRef<HTMLFormElement>(null);
+  const [bookInView, setBookInView] = useState(false);
 
   useEffect(() => {
     if (!glow) dispatch({ type: "SET_SCREEN", screen: "landing" });
   }, [glow, dispatch]);
+
+  // Hide the sticky booking bar once the time picker is on screen.
+  useEffect(() => {
+    const el = document.getElementById("book");
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBookInView(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [glow]);
 
   const plan = useMemo(() => (glow ? buildPlan(glow.picks, tickedAddOns) : null), [glow, tickedAddOns]);
   if (!glow || !plan) return null;
@@ -57,126 +88,138 @@ export default function PlanScreen() {
     tickedAddOns,
     summary: glow.overallSummary,
   });
+  const name = leadData?.firstName?.trim();
 
   return (
-    <div className="screen pb-12">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="w-full space-y-6">
-        {/* Header */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="label-xs">Pre-consultation skin scan</span>
-            <span className="font-mono text-[9px] text-gray/40 tracking-wider uppercase">{glow.skinType} skin</span>
-          </div>
-          <div className="w-full h-px bg-gray-100" />
-          <h2 className="font-heading text-[2.4rem] font-light text-dark leading-[1.0]">
-            {leadData?.firstName ? `${leadData.firstName}'s` : "Your"}
-            <br />
-            <span className="text-pink">Christmas Glow Plan.</span>
-          </h2>
-        </div>
+    <div className="screen gap-9 pb-32">
+      <StepBar step={3} />
 
-        {imageDataUrl && <img src={imageDataUrl} alt="Your selfie" className="w-full rounded-2xl" />}
-
-        {/* Skin read */}
-        <div className="border-l-2 border-pink/30 pl-4 py-1 space-y-1.5">
-          <p className="label-xs">{imageDataUrl ? "What we see" : "Based on your answers"}</p>
-          <p className="font-body text-[0.95rem] text-dark/70 leading-relaxed">{glow.overallSummary}</p>
-        </div>
-
-        <div className="space-y-1">
-          {glow.dimensions.map((d) => (
-            <div key={d.id} className="flex items-center justify-between py-2 border-b border-gray-50">
-              <span className="font-mono text-[11px] text-dark/70">{d.name}</span>
-              <span className={SEVERITY_PILL[d.severity]}>{d.severity}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* The plan */}
-        <div className="rounded-2xl border-2 border-pink/30 p-5 space-y-5" data-testid="glow-plan">
-          <div>
-            <p className="label-xs mb-1">Before Christmas</p>
-            {plan.beforeChristmas.map((l) => <Line key={l.id} line={l} />)}
-          </div>
-
-          {plan.fromJanuary.length > 0 && (
-            <div>
-              <p className="label-xs mb-1">From January</p>
-              {plan.fromJanuary.map((l) => <Line key={l.id} line={l} />)}
-            </div>
+      <motion.header
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="space-y-4"
+      >
+        <h1 className="font-heading text-[2.2rem] leading-[1.06] text-dark">
+          {name ? `${name}, here is your Christmas Glow Plan` : "Here is your Christmas Glow Plan"}
+        </h1>
+        <div className="flex gap-4 items-start">
+          {imageDataUrl && (
+            <img src={imageDataUrl} alt="Your selfie" className="w-16 h-20 rounded-xl object-cover flex-shrink-0" />
           )}
+          <p className="text-[15px] text-dark/80 leading-relaxed">{glow.overallSummary}</p>
+        </div>
+      </motion.header>
 
-          <div>
-            <p className="label-xs mb-2">Add to your plan</p>
-            <div className="space-y-2">
-              {plan.addOns.map((l) => {
-                const on = tickedAddOns.includes(l.id);
-                return (
-                  <button
-                    key={l.id}
-                    onClick={() => dispatch({ type: "TOGGLE_ADD_ON", id: l.id })}
-                    aria-pressed={on}
-                    className={`w-full text-left rounded-xl p-3 border-2 transition-all flex gap-3 items-start ${
-                      on ? "bg-blush border-pink" : "bg-gray-50 border-transparent hover:border-pink/30"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
-                        on ? "border-pink bg-pink text-white" : "border-gray-300"
-                      }`}
-                    >
-                      {on && <span className="text-[11px]">✓</span>}
-                    </span>
-                    <span className="flex-1">
-                      <span className="flex justify-between gap-3">
-                        <span className="font-heading text-[0.98rem] font-semibold text-dark">{l.name}</span>
-                        <span className="font-mono text-[12px] text-dark">{formatUsd(l.lineTotal)}</span>
-                      </span>
-                      {sessionsNote(l) && <span className="block font-mono text-[10px] text-gray">{sessionsNote(l)}</span>}
-                      <span className="block font-body text-[0.8rem] text-dark/55 mt-0.5">{l.reason}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      <section className="space-y-2" aria-labelledby="skin-read">
+        <h2 id="skin-read" className="label-xs">{imageDataUrl ? "What your scan shows" : "Based on your answers"}</h2>
+        <ul className="rounded-[18px] bg-white border border-line divide-y divide-line">
+          {glow.dimensions.map((d) => (
+            <li key={d.id} className="flex items-center justify-between px-4 py-3">
+              <span className="text-[15px] text-dark">{d.name}</span>
+              <span className={SEVERITY_PILL[d.severity]}>{SEVERITY_LABEL[d.severity] ?? d.severity}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-          <div className="pt-3 border-t-2 border-dark/10 flex justify-between items-baseline">
-            <span className="font-heading text-[1.2rem] font-semibold text-dark">Plan total</span>
-            <span className="font-heading text-[1.6rem] font-semibold text-pink" data-testid="plan-total">
+      {/* The plan: printed like a Christmas menu card */}
+      <motion.article
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+        className="relative rounded-[6px] bg-white px-5 pt-7 pb-6 space-y-7 shadow-[0_1px_0_#ECDDE3,0_18px_40px_-24px_rgba(168,50,90,0.35)]"
+        data-testid="glow-plan"
+      >
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 rounded-t-[6px] bg-[repeating-linear-gradient(90deg,#A8325A_0_14px,#24594F_14px_28px)]" />
+        <div className="text-center space-y-1">
+          <p className="font-heading text-[13px] text-gray">SKIN Med Spa &amp; Laser</p>
+          <h2 className="font-heading text-[1.65rem] leading-tight text-dark">Christmas Glow Plan</h2>
+          {name && <p className="text-[13px] text-gray">Prepared for {name}</p>}
+        </div>
+
+        <Season title="Before Christmas" note="No downtime">
+          {plan.beforeChristmas.map((l) => <Line key={l.id} line={l} />)}
+        </Season>
+
+        {plan.fromJanuary.length > 0 && (
+          <Season title="From January" note="Courses that build">
+            {plan.fromJanuary.map((l) => <Line key={l.id} line={l} />)}
+          </Season>
+        )}
+
+        <Season title="Add to your plan" note="Optional, or as a gift">
+          {plan.addOns.map((l) => {
+            const on = tickedAddOns.includes(l.id);
+            return (
+              <button
+                key={l.id}
+                onClick={() => dispatch({ type: "TOGGLE_ADD_ON", id: l.id })}
+                aria-pressed={on}
+                className="w-full text-left py-3 flex gap-3 items-start group"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`mt-1 w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+                    on ? "border-pink bg-pink text-white" : "border-[#D9C3CC] bg-white group-hover:border-pink"
+                  }`}
+                >
+                  {on && (
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6.5l2.5 2.5L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  )}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <MenuRow name={l.name.replace(" (add-on)", "")} price={formatUsd(l.lineTotal)} muted={!on} />
+                  {sessionsNote(l) && <span className="block text-[13px] font-semibold text-pine mt-0.5">{sessionsNote(l)}</span>}
+                  <span className="block text-[14px] text-gray mt-0.5">{l.reason}</span>
+                </span>
+              </button>
+            );
+          })}
+        </Season>
+
+        <div className="border-t-2 border-dark pt-4 space-y-3">
+          <div className="flex items-baseline justify-between">
+            <span className="font-heading text-[20px] text-dark">Your plan</span>
+            <span className="font-heading text-[2rem] leading-none text-pink tabular-nums" data-testid="plan-total">
               {formatUsd(plan.total)}
             </span>
           </div>
-          <p className="font-mono text-[10px] text-gray">
-            Or do the whole year: {ANNUAL_RESET.name}, {formatUsd(ANNUAL_RESET.price)}
+          <p className="text-[14px] text-dark leading-relaxed">{PRICE_HOLD_LINE}</p>
+          <p className="text-[13px] text-gray">
+            Want the whole year covered? Ask about the {ANNUAL_RESET.name} ({formatUsd(ANNUAL_RESET.price)}) at your consultation.
           </p>
-          <p className="font-body text-[0.85rem] text-dark font-semibold leading-relaxed">{PRICE_HOLD_LINE}</p>
         </div>
+      </motion.article>
 
-        <BookingPicker />
+      <BookingPicker />
 
-        {/* PDF (form POST so it opens inside Instagram / Facebook browsers) */}
-        <form ref={formRef} method="POST" action="/api/plan-pdf" target="_blank">
-          <input type="hidden" name="payload" value={pdfPayload} />
-          <button type="submit" className="btn-outline w-full">Download my plan (PDF)</button>
-        </form>
+      <form method="POST" action="/api/plan-pdf" target="_blank" className="-mt-4">
+        <input type="hidden" name="payload" value={pdfPayload} />
+        <button type="submit" className="btn-outline">Save my plan as a PDF</button>
+      </form>
 
-        
-        <div className="w-full h-px bg-gradient-to-r from-transparent via-pink to-transparent my-2" />
+      <div className="space-y-9 pt-2">
         <VideoTestimonials />
         <BeforeAfter />
         <AwardsStrip />
         <ClinicPhotoGrid />
         <DistanceDisplay />
+      </div>
 
-        <p className="font-mono text-[9px] text-gray text-center leading-relaxed">{DISCLAIMER}</p>
+      <p className="text-[12px] text-gray text-center leading-relaxed">{DISCLAIMER}</p>
 
-        {!state.booking && (
-          <a href="#book" className="btn-pink w-full text-center block">
-            Book my free online consultation →
-          </a>
-        )}
-      </motion.div>
+      {!state.booking && !bookInView && (
+        <div className="fixed inset-x-0 bottom-0 z-30 bg-snow/95 backdrop-blur border-t border-line">
+          <div className="max-w-[440px] mx-auto px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-center gap-4">
+            <div className="flex-shrink-0">
+              <p className="text-[12px] text-gray leading-none">Your plan</p>
+              <p className="font-heading text-[20px] text-dark tabular-nums">{formatUsd(plan.total)}</p>
+            </div>
+            <a href="#book" className="btn-pink flex-1">Book free consultation</a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

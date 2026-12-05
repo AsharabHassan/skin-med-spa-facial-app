@@ -26,8 +26,8 @@ export default function VideoTestimonials() {
 
   return (
     <div className="space-y-3">
-      <p className="label-xs">Real Results from Real Clients</p>
-      <div className="flex gap-3 overflow-x-auto pb-2 -mx-6 px-6 snap-x snap-mandatory">
+      <h2 className="font-heading text-[1.35rem] text-dark">Hear it from our clients</h2>
+      <div className="flex gap-3 overflow-x-auto pb-2 -mx-5 px-5 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TESTIMONIALS.map((t, i) => (
           <button
             key={i}
@@ -43,15 +43,15 @@ export default function VideoTestimonials() {
             {/* Top badge */}
             <div className="absolute top-3 left-3 flex items-center gap-1.5">
               <InstagramIcon />
-              <span className="text-white font-mono text-[9px] tracking-wide uppercase">
+              <span className="text-white font-mono text-[12px]">
                 {t.embedUrl.includes("/reel/") ? "Reel" : "Post"}
               </span>
             </div>
 
             {/* Bottom info */}
             <div className="absolute bottom-3 left-3 right-3">
-              <p className="text-white font-mono text-[10px] font-semibold">{t.handle}</p>
-              <p className="text-white/80 font-mono text-[9px] mt-1 leading-relaxed line-clamp-2">"{t.quote}"</p>
+              <p className="text-white font-mono text-[13px] font-semibold">{t.handle}</p>
+              <p className="text-white/80 font-mono text-[12px] mt-1 leading-relaxed line-clamp-2">"{t.quote}"</p>
             </div>
           </button>
         ))}

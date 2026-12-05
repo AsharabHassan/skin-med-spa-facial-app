@@ -33,7 +33,7 @@ function PlaceholderHalf({ side }: { side: "before" | "after" }) {
       }}
     >
       <span
-        className="font-mono text-[8px] tracking-widest uppercase"
+        className="font-mono text-[12px]"
         style={{ color: isBefore ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.9)" }}
       >
         {isBefore ? "Before" : "After"}
@@ -67,7 +67,7 @@ function Card({ item }: { item: BeforeAfterItem }) {
                 sizes="50vw"
                 onError={() => setBeforeErr(true)}
               />
-              <span className="absolute bottom-2 left-0 right-0 text-center font-mono text-[8px] tracking-widest uppercase text-white/80">
+              <span className="absolute bottom-2 left-0 right-0 text-center font-mono text-[12px] text-white/80">
                 Before
               </span>
             </>
@@ -91,7 +91,7 @@ function Card({ item }: { item: BeforeAfterItem }) {
                 sizes="50vw"
                 onError={() => setAfterErr(true)}
               />
-              <span className="absolute bottom-2 left-0 right-0 text-center font-mono text-[8px] tracking-widest uppercase text-white/80">
+              <span className="absolute bottom-2 left-0 right-0 text-center font-mono text-[12px] text-white/80">
                 After
               </span>
             </>
@@ -100,7 +100,7 @@ function Card({ item }: { item: BeforeAfterItem }) {
 
         {/* "RESULTS" badge */}
         <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20">
-          <span className="bg-white/90 font-mono text-[7px] tracking-widest uppercase text-pink-400 px-2 py-0.5 rounded-full shadow-sm">
+          <span className="bg-white/90 font-mono text-[12px] text-pink px-2 py-0.5 rounded-full shadow-sm">
             Results
           </span>
         </div>
@@ -112,14 +112,14 @@ function Card({ item }: { item: BeforeAfterItem }) {
 export default function BeforeAfter() {
   return (
     <div className="space-y-3">
-      <p className="label-xs">Before &amp; After</p>
+      <h2 className="font-heading text-[1.35rem] text-dark">Real before and afters</h2>
       <div className="space-y-3">
         {ITEMS.map((item, i) => (
           <Card key={i} item={item} />
         ))}
       </div>
-      <p className="font-mono text-[8px] text-gray-300 text-center tracking-wide">
-        Real clients · Results may vary
+      <p className="font-mono text-[12px] text-gray text-center">
+        Real clients. Results vary.
       </p>
     </div>
   );

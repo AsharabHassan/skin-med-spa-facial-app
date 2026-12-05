@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useApp } from "@/lib/store";
 import type { QuizAnswers } from "@/lib/glow/schema";
+import StepBar from "@/components/glow/StepBar";
 
 type Key = keyof QuizAnswers;
 
@@ -59,34 +60,35 @@ export default function QuestionsScreen() {
   }
 
   return (
-    <div className="screen gap-6 py-8">
-      <div className="flex items-start justify-between w-full">
-        <div>
-          <p className="label-xs mb-1.5">Question {step + 1} / {QUESTIONS.length}</p>
-          <h2 className="font-heading text-[2rem] font-light text-dark leading-[1.05]">{q.title}</h2>
+    <div className="screen gap-7">
+      <StepBar step={1} />
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <p className="label-xs">Question {step + 1} of {QUESTIONS.length}</p>
+          <button
+            className="link-quiet text-[14px]"
+            onClick={() => (step === 0 ? dispatch({ type: "SET_SCREEN", screen: "capture" }) : setStep(step - 1))}
+          >
+            Back
+          </button>
         </div>
-        <button
-          className="font-mono text-[9px] text-gray tracking-widest uppercase hover:text-pink transition-colors mt-1 flex-shrink-0"
-          onClick={() => (step === 0 ? dispatch({ type: "SET_SCREEN", screen: "capture" }) : setStep(step - 1))}
-        >
-          ← Back
-        </button>
+        <h1 className="font-heading text-[1.9rem] leading-[1.12] text-dark">{q.title}</h1>
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div
           key={q.key}
-          initial={{ opacity: 0, x: 16 }}
+          initial={{ opacity: 0, x: 12 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -16 }}
-          transition={{ duration: 0.2 }}
-          className="w-full space-y-3"
+          exit={{ opacity: 0, x: -12 }}
+          transition={{ duration: 0.18 }}
+          className="w-full space-y-2.5"
         >
           {q.options.map((o) => (
             <button
               key={o.value}
               onClick={() => choose(o.value)}
-              className="w-full text-left rounded-xl p-4 border-2 border-transparent bg-gray-50 hover:border-pink/40 hover:bg-blush transition-all font-body text-[0.95rem] text-dark"
+              className="w-full min-h-[56px] text-left rounded-[14px] px-4 py-3.5 bg-white border-[1.5px] border-line hover:border-pink active:bg-blush transition-colors text-[16px] text-dark"
             >
               {o.label}
             </button>

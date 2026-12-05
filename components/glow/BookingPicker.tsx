@@ -76,85 +76,97 @@ export default function BookingPicker() {
   if (status === "booked" && state.booking) {
     const [day] = groupSlotsByDay([state.booking.startTime]);
     return (
-      <div className="rounded-2xl bg-blush border-2 border-pink p-5 space-y-2" data-testid="booking-success">
-        <p className="label-xs">Booked</p>
-        <h3 className="font-heading text-[1.6rem] font-light text-dark leading-tight">
+      <section className="rounded-[18px] bg-pine text-white p-6 space-y-2" data-testid="booking-success" id="book" aria-live="polite">
+        <p className="text-[14px] font-semibold text-white/80">Free online consultation booked</p>
+        <h2 className="font-heading text-[1.7rem] leading-tight">
           You&apos;re booked for {day.dayLabel} at {day.slots[0].timeLabel} CT.
-        </h3>
-        <p className="font-body text-[0.9rem] text-dark/70 leading-relaxed">
+        </h2>
+        <p className="text-[15px] text-white/85 leading-relaxed">
           We&apos;ll confirm by text and email. Keep your plan handy: your skin consultant will go through it with you.
         </p>
-      </div>
+      </section>
     );
   }
 
+  const day = days[Math.min(dayIndex, days.length - 1)];
+
   return (
-    <div className="space-y-4" id="book">
-      <div>
-        <p className="label-xs mb-1">Free online consultation</p>
-        <h3 className="font-heading text-[1.6rem] font-light text-dark leading-tight">Pick a time that suits you</h3>
-        <p className="font-mono text-[10px] text-gray mt-1">{minutes ? `${minutes} minutes · ` : ""}free · times in Central Time (CT)</p>
+    <section className="rounded-[18px] bg-white border border-line p-5 space-y-5 scroll-mt-6" id="book" aria-labelledby="book-title">
+      <div className="space-y-1">
+        <h2 id="book-title" className="font-heading text-[1.6rem] leading-tight text-dark">Book your free online consultation</h2>
+        <p className="text-[14px] text-gray">
+          {minutes ? `${minutes} minutes with a skin consultant. ` : ""}Free, no obligation. Times are Central Time.
+        </p>
       </div>
 
-      {message && <p className="font-body text-[0.85rem] text-pink" role="alert">{message}</p>}
+      {message && <p className="text-[14px] font-semibold text-pink" role="alert">{message}</p>}
 
-      {status === "loading" && <p className="font-mono text-[11px] text-gray">Loading available times…</p>}
+      {status === "loading" && <p className="text-[14px] text-gray">Loading available times…</p>}
 
       {status === "empty" && (
-        <p className="font-body text-[0.9rem] text-dark/70" data-testid="booking-empty">
+        <p className="text-[15px] text-dark/80" data-testid="booking-empty">
           Our online diary is full right now. We&apos;ll text you to arrange a time.
         </p>
       )}
 
       {(status === "ready" || status === "booking") && days.length > 0 && (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-            {days.map((d, i) => (
-              <button
-                key={d.dayLabel}
-                onClick={() => {
-                  setDayIndex(i);
-                  setChosen(null);
-                }}
-                className={`flex-shrink-0 rounded-full px-4 py-2 font-mono text-[11px] border-2 transition-all ${
-                  i === dayIndex ? "bg-pink text-white border-pink" : "bg-white text-dark border-gray-200 hover:border-pink/40"
-                }`}
-              >
-                {d.dayLabel}
-              </button>
-            ))}
+          <div className="space-y-2">
+            <p className="label-xs">1. Choose a day</p>
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-5 px-5 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {days.map((d, i) => {
+                const [wk, ...rest] = d.dayLabel.split(", ");
+                const on = i === dayIndex;
+                return (
+                  <button
+                    key={d.dayLabel}
+                    onClick={() => {
+                      setDayIndex(i);
+                      setChosen(null);
+                    }}
+                    aria-pressed={on}
+                    className={`snap-start flex-shrink-0 w-[72px] rounded-[14px] py-2.5 border-[1.5px] text-center transition-colors ${
+                      on ? "bg-pink text-white border-pink" : "bg-white text-dark border-line hover:border-pink"
+                    }`}
+                  >
+                    <span className="block text-[12px] font-semibold opacity-80">{wk}</span>
+                    <span className="block text-[15px] font-bold">{rest.join(", ")}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {days[Math.min(dayIndex, days.length - 1)].slots.map((s) => (
-              <button
-                key={s.iso}
-                onClick={() => setChosen(s.iso)}
-                className={`rounded-xl py-3 font-mono text-[12px] border-2 transition-all ${
-                  chosen === s.iso ? "bg-blush border-pink text-dark" : "bg-gray-50 border-transparent text-dark hover:border-pink/40"
-                }`}
-              >
-                {s.timeLabel}
-              </button>
-            ))}
+          <div className="space-y-2">
+            <p className="label-xs">2. Choose a time</p>
+            <div className="grid grid-cols-3 gap-2">
+              {day.slots.map((s) => (
+                <button
+                  key={s.iso}
+                  onClick={() => setChosen(s.iso)}
+                  aria-pressed={chosen === s.iso}
+                  className={`min-h-[48px] rounded-[12px] text-[15px] font-semibold border-[1.5px] transition-colors tabular-nums ${
+                    chosen === s.iso ? "bg-blush border-pink text-pink" : "bg-white border-line text-dark hover:border-pink"
+                  }`}
+                >
+                  {s.timeLabel}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <button
-            className="btn-pink w-full disabled:opacity-40"
-            disabled={!chosen || status === "booking"}
-            onClick={book}
-          >
+          <button className="btn-pink" disabled={!chosen || status === "booking"} onClick={book}>
             {status === "booking"
               ? "Booking…"
               : chosen
                 ? (() => {
                     const [d] = groupSlotsByDay([chosen]);
-                    return `Book ${d.dayLabel} at ${d.slots[0].timeLabel} CT →`;
+                    return `Book ${d.dayLabel} at ${d.slots[0].timeLabel}`;
                   })()
-                : "Pick a time above"}
+                : "Choose a time to book"}
           </button>
         </>
       )}
-    </div>
+    </section>
   );
 }

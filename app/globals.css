@@ -9,130 +9,113 @@
   }
 
   body {
-    background-color: #FFFFFF;
-    color: #323232;
+    background-color: #FCF7F8;
+    color: #2B2026;
     font-family: var(--font-mulish), sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid #A8325A;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
   .screen {
-    @apply min-h-screen max-w-md mx-auto flex flex-col px-6 py-10;
+    @apply min-h-screen w-full max-w-[440px] mx-auto flex flex-col px-5 py-8;
   }
 
-  /* Primary button — pink gradient */
+  /* Primary action: one solid berry button, sentence case */
   .btn-pink {
-    @apply relative overflow-hidden font-heading font-semibold text-white uppercase transition-all duration-300 px-8 py-4 block text-center;
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    background: linear-gradient(135deg, #F48FB1 0%, #DB7698 100%);
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(244,143,177,0.3);
+    @apply relative block w-full text-center font-body font-bold transition-colors duration-200;
+    min-height: 56px;
+    padding: 16px 24px;
+    font-size: 16px;
+    letter-spacing: 0.005em;
+    color: #fff;
+    background: #A8325A;
+    border-radius: 14px;
   }
+  .btn-pink:hover { background: #8A2549; }
+  .btn-pink:active { transform: scale(0.99); }
+  .btn-pink:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-  .btn-pink:hover {
-    box-shadow: 0 6px 24px rgba(244,143,177,0.4);
-    transform: translateY(-1px);
-  }
-
-  .btn-pink:active {
-    transform: scale(0.99);
-  }
-
-  .btn-pink:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    transform: none;
-  }
-
-  /* Teal button — membership CTA */
   .btn-teal {
-    @apply relative overflow-hidden font-heading font-semibold text-white uppercase transition-all duration-300 px-8 py-4 block text-center;
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    background: linear-gradient(135deg, #8ED4CC 0%, #6BC4BA 100%);
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(142,212,204,0.3);
+    @apply relative block w-full text-center font-body font-bold;
+    min-height: 56px;
+    padding: 16px 24px;
+    font-size: 16px;
+    color: #fff;
+    background: #24594F;
+    border-radius: 14px;
   }
 
-  .btn-teal:hover {
-    box-shadow: 0 6px 24px rgba(142,212,204,0.4);
-    transform: translateY(-1px);
-  }
-
-  .btn-teal:active {
-    transform: scale(0.99);
-  }
-
-  /* Outline button */
+  /* Secondary action */
   .btn-outline {
-    @apply relative font-heading font-semibold uppercase transition-all duration-300 px-8 py-4 block text-center;
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    border: 1.5px solid #F48FB1;
-    color: #F48FB1;
-    background: transparent;
-    border-radius: 8px;
+    @apply relative block w-full text-center font-body font-semibold transition-colors duration-200;
+    min-height: 52px;
+    padding: 14px 24px;
+    font-size: 15px;
+    color: #2B2026;
+    background: #fff;
+    border: 1.5px solid #E2CFD6;
+    border-radius: 14px;
+  }
+  .btn-outline:hover { border-color: #A8325A; }
+
+  /* Quiet text link for second-choice paths */
+  .link-quiet {
+    @apply font-body text-[15px] text-dark underline underline-offset-4 decoration-[#E2CFD6] hover:decoration-pink;
   }
 
-  .btn-outline:hover {
-    background: rgba(244,143,177,0.05);
-  }
-
-  .btn-outline:active {
-    transform: scale(0.99);
-  }
-
-  /* Castoro headings — italic by default for editorial feel */
   .font-heading {
-    font-style: italic;
+    font-style: normal;
+    letter-spacing: -0.01em;
   }
 
-  /* Labels */
+  /* Small section heading: sentence case, not shouted */
   .label-xs {
     font-family: var(--font-mulish), sans-serif;
-    font-size: 9px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: #9E9E9E;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 700;
+    color: #6F6168;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
-  /* Form inputs */
   .input-field {
-    @apply w-full bg-transparent py-3 font-body focus:outline-none transition-colors duration-300;
-    font-size: 14px;
-    color: #323232;
-    border-bottom: 1px solid #e0e0e0;
-    letter-spacing: 0.02em;
+    @apply w-full font-body transition-colors duration-200;
+    font-size: 16px; /* 16px stops iOS zooming into the field */
+    min-height: 52px;
+    padding: 12px 14px;
+    color: #2B2026;
+    background: #fff;
+    border: 1.5px solid #E2CFD6;
+    border-radius: 12px;
   }
+  .input-field::placeholder { color: #A8999F; }
+  .input-field:focus { outline: none; border-color: #A8325A; box-shadow: 0 0 0 3px rgba(168, 50, 90, 0.12); }
 
-  .input-field::placeholder {
-    color: #bbb;
+  /* Skin read severity: tinted, readable */
+  .pill-healthy, .pill-mild, .pill-moderate {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full font-body font-semibold;
+    font-size: 12px;
   }
-
-  .input-field:focus {
-    border-bottom-color: #F48FB1;
-  }
-
-  /* Severity pills */
-  .pill-healthy {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-white font-mono;
-    font-size: 9px;
-    background: #8ED4CC;
-  }
-
-  .pill-mild {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-white font-mono;
-    font-size: 9px;
-    background: #F9A392;
-  }
-
-  .pill-moderate {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-white font-mono;
-    font-size: 9px;
-    background: #DB7698;
-  }
+  .pill-healthy { background: #E3EFEC; color: #1B463F; }
+  .pill-mild { background: #FBEBE4; color: #8A4A35; }
+  .pill-moderate { background: #F6E0E8; color: #8A2549; }
 }

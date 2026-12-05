@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/lib/store";
+import StepBar from "@/components/glow/StepBar";
 import { useCamera } from "@/hooks/useCamera";
 import { fileToDataUrl } from "@/lib/image";
 
@@ -46,27 +47,27 @@ export default function CaptureScreen() {
   }
 
   return (
-    <div className="screen items-center gap-5 py-8">
+    <div className="screen items-center gap-5">
+      <StepBar step={1} />
       {/* Header */}
       <div className="flex items-start justify-between w-full">
         <div>
-          <p className="label-xs mb-1.5">Step 01 / 03</p>
-          <h2 className="font-heading text-[2.2rem] font-light text-dark leading-[1.0]">
-            Position<br />Your Face.
-          </h2>
+          <h1 className="font-heading text-[2rem] text-dark leading-[1.1]">
+            Take a quick selfie
+          </h1>
         </div>
         <button
-          className="font-mono text-[9px] text-gray tracking-widest uppercase hover:text-pink transition-colors mt-1 flex-shrink-0"
+          className="link-quiet text-[14px] mt-1 flex-shrink-0"
           onClick={() => dispatch({ type: "SET_SCREEN", screen: "landing" })}
         >
-          ← Back
+          Back
         </button>
       </div>
 
       {/* Instruction strip */}
       <div className="w-full flex items-center justify-between">
         {["Face forward", "Good lighting", "No glasses"].map((tip) => (
-          <span key={tip} className="font-mono text-[9px] text-gray tracking-wide">{tip}</span>
+          <span key={tip} className="font-mono text-[12px] text-gray tracking-wide">{tip}</span>
         ))}
       </div>
 
@@ -102,17 +103,12 @@ export default function CaptureScreen() {
             <div className="border border-pink/30 rounded-full" style={{ width: "60%", height: "76%" }} />
           </div>
 
-          {/* Status overlay */}
-          {isActive && (
-            <span className="absolute bottom-2 right-3 font-mono text-[8px] text-pink/50">READY</span>
-          )}
-
           {/* Error */}
           {error && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 bg-white/90">
-              <p className="font-mono text-[11px] text-gray text-center">{error}</p>
+              <p className="font-mono text-[13px] text-gray text-center">{error}</p>
               <button className="btn-pink px-6 py-3" onClick={() => fileInputRef.current?.click()}>
-                Upload a Selfie →
+                Upload a Selfie
               </button>
             </div>
           )}
@@ -123,9 +119,9 @@ export default function CaptureScreen() {
               <motion.p
                 animate={{ opacity: [0.3, 0.8, 0.3] }}
                 transition={{ duration: 1.5, repeat: Infinity }}
-                className="font-mono text-[11px] text-pink/40 tracking-widest"
+                className="font-mono text-[13px] text-gray"
               >
-                INITIALIZING...
+                Starting camera…
               </motion.p>
             </div>
           )}
@@ -143,7 +139,7 @@ export default function CaptureScreen() {
           className="btn-pink w-full"
           onClick={handleCapture}
         >
-          Capture Photo →
+          Capture Photo
         </motion.button>
       )}
 
@@ -157,18 +153,18 @@ export default function CaptureScreen() {
       />
       {!error && (
         <button className="btn-outline w-full" onClick={() => fileInputRef.current?.click()}>
-          Upload a Photo Instead
+          Upload a photo instead
         </button>
       )}
       {uploadError && (
-        <p className="font-mono text-[10px] text-red-400 text-center">{uploadError}</p>
+        <p className="font-mono text-[13px] text-red-400 text-center">{uploadError}</p>
       )}
 
       <button
-        className="font-mono text-[10px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
+        className="font-mono text-[13px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
         onClick={handleSkip}
       >
-        Skip the photo, just get my free facial plan
+        No photo? Answer 3 quick questions instead
       </button>
     </div>
   );
