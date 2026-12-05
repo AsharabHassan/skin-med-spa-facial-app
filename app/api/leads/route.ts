@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
+import { buildPlan, formatUsd } from "@/lib/glow/plan";
+import { planSummaryText } from "@/lib/glow/summary";
+import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
 function sha256(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
@@ -9,9 +12,13 @@ export async function POST(req: NextRequest) {
   try {
     const {
       firstName, lastName, email, phone, marketingConsent,
-      analysisResult,
+      glow, answers,
       metaEventId, metaEventSourceUrl, metaUserAgent, metaFbp, metaFbc,
-    } = await req.json();
+    } = (await req.json()) as {
+      firstName: string; lastName: string; email: string; phone: string; marketingConsent: boolean;
+      glow?: GlowAnalysis | null; answers?: QuizAnswers | null;
+      metaEventId?: string; metaEventSourceUrl?: string; metaUserAgent?: string; metaFbp?: string; metaFbc?: string;
+    };
 
     const webhookUrl = process.env.GHL_WEBHOOK_URL;
 
@@ -22,42 +29,17 @@ export async function POST(req: NextRequest) {
 
     // Flatten dimensions into individual fields for CRM readability
     const dimensionFields: Record<string, string> = {};
-    if (analysisResult?.dimensions) {
-      for (const dim of analysisResult.dimensions) {
-        const key = dim.name.toLowerCase().replace(/[^a-z]/g, "_");
-        dimensionFields[`skin_${key}_concern`] = dim.concern;
-        dimensionFields[`skin_${key}_severity`] = dim.severity;
-      }
+    for (const dim of glow?.dimensions ?? []) {
+      const key = dim.name.toLowerCase().replace(/[^a-z]/g, "_");
+      dimensionFields[`skin_${key}_concern`] = dim.concern;
+      dimensionFields[`skin_${key}_severity`] = dim.severity;
     }
 
-    // Flatten recommendations
-    const recommendationFields: Record<string, string> = {};
-    if (analysisResult?.recommendations) {
-      for (const rec of analysisResult.recommendations) {
-        recommendationFields[`recommendation_${rec.rank}_name`] = rec.facialName;
-        recommendationFields[`recommendation_${rec.rank}_reason`] = rec.matchReason;
-      }
-    }
-
-    // Plain-text summary for CRM notes
-    const analysisSummary = !analysisResult
-      ? "NO SKIN SCAN: visitor skipped the photo or the scan failed. Ask about their skin goals on the consultation."
-      : [
-      `Skin Type: ${analysisResult?.skinType ?? "unknown"}`,
-      `Age Range: ${analysisResult?.estimatedAgeRange ?? "unknown"}`,
-      "",
-      "SKIN DIMENSIONS:",
-      ...(analysisResult?.dimensions?.map(
-        (d: { name: string; severity: string; concern: string }) =>
-          `${d.name} (${d.severity}): ${d.concern}`
-      ) ?? []),
-      "",
-      "RECOMMENDED FACIALS:",
-      ...(analysisResult?.recommendations?.map(
-        (r: { rank: number; facialName: string; matchReason: string }) =>
-          `#${r.rank} ${r.facialName} — ${r.matchReason}`
-      ) ?? []),
-    ].join("\n");
+    // Prices come from the menu, never from the browser
+    const plan = glow ? buildPlan(glow.picks, []) : null;
+    const planSummary = plan
+      ? planSummaryText(plan, [], glow?.overallSummary ?? "")
+      : "NO PLAN: the skin scan did not complete. Ask about their skin goals on the consultation.";
 
     const payload = {
       firstName,
@@ -65,12 +47,17 @@ export async function POST(req: NextRequest) {
       email,
       phone,
       marketingConsent,
-      scanCompleted: !!analysisResult,
-      skinType: analysisResult?.skinType ?? null,
-      overallSummary: analysisResult?.overallSummary ?? null,
-      analysisSummary,
+      scanCompleted: !!glow && !answers,
+      skinType: glow?.skinType ?? null,
+      overallSummary: glow?.overallSummary ?? null,
+      planSummary,
+      plan_total: plan ? formatUsd(plan.total) : null,
+      plan_before_christmas: plan?.beforeChristmas.map((l) => l.name).join(", ") ?? null,
+      plan_from_january: plan?.fromJanuary.map((l) => l.name).join(", ") ?? null,
+      quiz_main_concern: answers?.mainConcern ?? null,
+      quiz_skin_feel: answers?.skinFeel ?? null,
+      quiz_age_band: answers?.ageBand ?? null,
       ...dimensionFields,
-      ...recommendationFields,
       meta_pixel_id: process.env.NEXT_PUBLIC_META_PIXEL_ID || null,
       meta_event_id: metaEventId ?? null,
       meta_event_name: "Lead",
@@ -83,7 +70,7 @@ export async function POST(req: NextRequest) {
       meta_hashed_phone: phone ? sha256(phone) : null,
       meta_hashed_first_name: firstName ? sha256(firstName) : null,
       meta_hashed_last_name: lastName ? sha256(lastName) : null,
-      source: "Skin Med Spa Facial Analysis App",
+      source: "Christmas Glow Plan App",
       submittedAt: new Date().toISOString(),
     };
 

@@ -19,8 +19,8 @@ const castoro = Castoro({
 });
 
 export const metadata: Metadata = {
-  title: "Skin Med Spa & Laser | AI Skin Analysis",
-  description: "AI-powered skin analysis for personalized facial treatment recommendations by Skin Med Spa & Laser, McKinney TX",
+  title: "Christmas Glow Plan | SKIN Med Spa & Laser McKinney",
+  description: "A 60-second skin scan builds your personal Christmas Glow Plan with Christmas prices. Then book a free online consultation. SKIN Med Spa & Laser, McKinney TX.",
   manifest: "/manifest.json",
   icons: {
     icon: [

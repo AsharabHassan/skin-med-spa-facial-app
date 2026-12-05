@@ -94,19 +94,19 @@ export default function GateScreen() {
           {hasScan ? (
             <>
               <h2 className="font-heading text-[2.8rem] font-light text-dark leading-[1.0]">
-                Your Analysis<br />Is Ready.
+                Your Christmas<br />Glow Plan Is Ready.
               </h2>
               <p className="font-mono text-[9px] text-gray tracking-[0.2em] uppercase">
-                Enter details to unlock your report
+                Enter your details to unlock your plan and Christmas prices
               </p>
             </>
           ) : (
             <>
               <h2 className="font-heading text-[2.8rem] font-light text-dark leading-[1.0]">
-                Get Your<br />Facial Plan.
+                Get Your<br />Christmas Glow Plan.
               </h2>
               <p className="font-mono text-[9px] text-gray tracking-[0.2em] uppercase leading-relaxed">
-                Enter your details and our skin specialist will match your facials on a free online consultation
+                Enter your details to see your plan and book a free online consultation
               </p>
             </>
           )}
@@ -159,7 +159,7 @@ export default function GateScreen() {
             disabled={isSubmitting}
             className="btn-pink w-full"
           >
-            {isSubmitting ? "Processing..." : hasScan ? "Unlock My Report →" : "Get My Free Plan →"}
+            {isSubmitting ? "Processing..." : "Unlock my Christmas Glow Plan →"}
           </button>
         </form>
       </motion.div>

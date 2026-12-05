@@ -57,18 +57,21 @@ export default function LandingScreen() {
 
         {/* Headline */}
         <motion.div variants={item} className="space-y-1.5">
-          <p className="label-xs">AI Skin Analysis</p>
+          <p className="label-xs">Christmas 2026 · Pre-consultation skin scan</p>
           <h1 className="font-heading text-[2.6rem] font-light leading-[1.0] text-dark tracking-tight">
-            Discover Your<br /><span className="text-pink">Perfect Facial.</span>
+            Get Your<br /><span className="text-pink">Christmas Glow Plan.</span>
           </h1>
+          <p className="font-body text-[0.85rem] text-dark/65 leading-relaxed">
+            A 60-second skin scan builds your personal plan with Christmas prices. Then book a free online consultation.
+          </p>
         </motion.div>
 
         {/* Feature rows */}
         <motion.div variants={item} className="w-full">
           {[
-            { code: "01", label: "AI Skin Condition Analysis" },
-            { code: "02", label: "Personalized Facial Match" },
-            { code: "03", label: "Free Online Consultation" },
+            { code: "01", label: "Skin scan" },
+            { code: "02", label: "Your Christmas Glow Plan" },
+            { code: "03", label: "Free online consultation" },
           ].map(({ code, label }) => (
             <div key={code} className="flex items-center gap-4 py-2 border-b border-gray-100 first:border-t">
               <span className="font-mono text-[9px] text-pink w-5 flex-shrink-0">{code}</span>
@@ -114,7 +117,7 @@ export default function LandingScreen() {
           className="btn-pink w-full"
           onClick={() => dispatch({ type: "SET_SCREEN", screen: "capture" })}
         >
-          Begin Analysis →
+          Start my skin scan →
         </button>
         <p className="font-mono text-[8px] text-center text-gray-300 tracking-widest">
           PRIVATE · SECURE · IMAGE NOT STORED
