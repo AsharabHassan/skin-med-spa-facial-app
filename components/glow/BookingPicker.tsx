@@ -13,6 +13,7 @@ export default function BookingPicker() {
   const [dayIndex, setDayIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState<number | null>(null);
 
   const days = useMemo(() => groupSlotsByDay(slots), [slots]);
 
@@ -23,6 +24,7 @@ export default function BookingPicker() {
       const data = await res.json();
       const list: string[] = Array.isArray(data.slots) ? data.slots : [];
       setSlots(list);
+      if (typeof data.minutes === "number") setMinutes(data.minutes);
       setDayIndex(0);
       setChosen(null);
       setStatus(list.length ? "ready" : "empty");
@@ -80,7 +82,7 @@ export default function BookingPicker() {
           You&apos;re booked for {day.dayLabel} at {day.slots[0].timeLabel} CT.
         </h3>
         <p className="font-body text-[0.9rem] text-dark/70 leading-relaxed">
-          We&apos;ll send the video link by text and email. Bring your plan, and your provider will confirm it with you.
+          We&apos;ll confirm by text and email. Keep your plan handy: your skin consultant will go through it with you.
         </p>
       </div>
     );
@@ -91,7 +93,7 @@ export default function BookingPicker() {
       <div>
         <p className="label-xs mb-1">Free online consultation</p>
         <h3 className="font-heading text-[1.6rem] font-light text-dark leading-tight">Pick a time that suits you</h3>
-        <p className="font-mono text-[10px] text-gray mt-1">30 minutes on video · times in Central Time (CT)</p>
+        <p className="font-mono text-[10px] text-gray mt-1">{minutes ? `${minutes} minutes · ` : ""}free · times in Central Time (CT)</p>
       </div>
 
       {message && <p className="font-body text-[0.85rem] text-pink" role="alert">{message}</p>}
