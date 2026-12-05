@@ -51,7 +51,7 @@ export function buildGlowPrompt(mode: "photo" | "answers", answers?: QuizAnswers
     mode === "photo"
       ? `You are a skincare specialist at SKIN Med Spa & Laser in McKinney, Texas. Look at the facial photo and build this person's Christmas Glow Plan.
 
-Assess the skin across these 5 areas (concern, severity, and which face areas show it):`
+Assess the skin across these 5 areas (concern, severity, and which face areas show it). For highlightAreas use only these words: forehead, t-zone, nose, under-eyes, cheeks, smile lines, jawline, chin.`
       : `You are a skincare specialist at SKIN Med Spa & Laser in McKinney, Texas. The visitor skipped the photo and answered three questions instead. Build their Christmas Glow Plan from the answers.
 
 Visitor's answers:

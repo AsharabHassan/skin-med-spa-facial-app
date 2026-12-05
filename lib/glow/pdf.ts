@@ -2,6 +2,7 @@ import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { ANNUAL_RESET } from "./menu";
 import { GlowPlan, PlanLine, formatUsd } from "./plan";
 import { CLINIC, DISCLAIMER, PRICE_HOLD_LINE } from "./copy";
+import { FACE_PATHS, PdfMarker, ZONES } from "./face-map";
 
 const PAGE_W = 612; // US Letter
 const PAGE_H = 792;
@@ -77,12 +78,15 @@ export async function renderPlanPdf(input: {
   tickedAddOns?: string[];
   summary: string;
   createdAt: Date;
+  markers?: PdfMarker[];
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle("Your Christmas Glow Plan");
   doc.setAuthor(CLINIC.name);
   const page = doc.addPage([PAGE_W, PAGE_H]);
-  const w = new Writer(page, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold));
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const w = new Writer(page, regular, bold);
 
   const date = input.createdAt.toLocaleDateString("en-US", {
     month: "long",
@@ -91,10 +95,44 @@ export async function renderPlanPdf(input: {
     timeZone: "America/Chicago",
   });
 
-  w.text(CLINIC.name.toUpperCase(), { size: 9, bold: true, color: ACCENT, gap: 4 });
+  w.text(CLINIC.name.toUpperCase(), { size: 9, bold: true, color: ACCENT, gap: 14 });
   w.text("Your Christmas Glow Plan", { size: 22, bold: true, gap: 2 });
   w.text(`Prepared for ${input.firstName || "you"} · ${date}`, { size: 10, color: MUTED, gap: 10 });
   if (input.summary) w.text(input.summary, { gap: 12 });
+
+  // Skin map: the drawn face with numbered pins, legend beside it.
+  const markers = input.markers ?? [];
+  if (markers.length) {
+    w.text("Your skin map", { size: 13, bold: true, color: ACCENT, gap: 2 });
+    w.rule();
+    const FACE_W = 132; // drawn face box is 300 x 400
+    const scale = FACE_W / 300;
+    const top = w.y;
+    page.drawSvgPath(FACE_PATHS.head, { x: MARGIN, y: top, scale, color: rgb(0.99, 0.95, 0.96), borderColor: rgb(0.73, 0.58, 0.62), borderWidth: 1 });
+    for (const d of FACE_PATHS.features) page.drawSvgPath(d, { x: MARGIN, y: top, scale, borderColor: rgb(0.73, 0.58, 0.62), borderWidth: 1 });
+    const badge = (cx: number, cy: number, n: number, r = 7) => {
+      page.drawCircle({ x: cx, y: cy, size: r, color: ACCENT, borderColor: rgb(1, 1, 1), borderWidth: 1 });
+      const label = String(n);
+      page.drawText(label, { x: cx - bold.widthOfTextAtSize(label, 8) / 2, y: cy - 2.8, size: 8, font: bold, color: rgb(1, 1, 1) });
+    };
+    for (const m of markers) {
+      const z = ZONES.find((zz) => zz.id === m.zone);
+      if (z) badge(MARGIN + z.drawn.x * FACE_W, top - z.drawn.y * FACE_W * (4 / 3), m.n);
+    }
+    // Legend to the right of the face.
+    const lx = MARGIN + FACE_W + 24;
+    const lw = PAGE_W - MARGIN - (lx + 20);
+    let ly = top - 12;
+    for (const m of markers) {
+      badge(lx + 6, ly + 3, m.n);
+      for (const l of wrap(m.text, regular, 10, lw)) {
+        page.drawText(l, { x: lx + 20, y: ly, size: 10, font: regular, color: INK });
+        ly -= 13.5;
+      }
+      ly -= 6;
+    }
+    w.y = Math.min(top - FACE_W * (4 / 3), ly) - 16;
+  }
 
   const section = (title: string, lines: PlanLine[]) => {
     if (!lines.length) return;

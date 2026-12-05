@@ -1,3 +1,4 @@
+import type { PdfMarker } from "./face-map";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 // A private link to a visitor's plan PDF, used in GoHighLevel emails.
@@ -9,6 +10,8 @@ export type PlanLinkData = {
   picks: { id: string; reason: string }[];
   tickedAddOns: string[];
   summary: string;
+  /** Skin map pins for the PDF (optional: older links have none). */
+  markers?: PdfMarker[];
 };
 
 const MAX_AGE_MS = 180 * 24 * 3600 * 1000; // treatments can be booked until Mar 31, 2027

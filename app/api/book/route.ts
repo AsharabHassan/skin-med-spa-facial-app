@@ -11,6 +11,7 @@ import { planContactFields, planEmailHtml } from "@/lib/glow/ghl-fields";
 import { sealPlan } from "@/lib/glow/plan-link";
 import type { TreatmentId } from "@/lib/glow/menu";
 import { tierName } from "@/lib/glow/packages";
+import { pdfMarkersSchema } from "@/lib/glow/face-map";
 
 const LEAD_TAG = "christmas-glow-2026";
 const BOOKED_TAG = "online-consultation-booked";
@@ -29,6 +30,7 @@ const bodySchema = z.object({
   tickedAddOns: z.array(z.string()).max(4).default([]),
   summary: z.string().max(1200).default(""),
   tier: z.enum(["essential", "recommended", "ultimate"]).default("recommended"),
+  markers: pdfMarkersSchema,
 });
 
 export async function POST(req: NextRequest) {
@@ -43,7 +45,7 @@ export async function POST(req: NextRequest) {
   }
   if (!parsed.success) return NextResponse.json({ error: "bad-request" }, { status: 400 });
 
-  const { startTime, lead, picks, tickedAddOns, summary, tier } = parsed.data;
+  const { startTime, lead, picks, tickedAddOns, summary, tier, markers } = parsed.data;
   const packageName = tierName(tier);
   if (Date.parse(startTime) <= Date.now()) {
     return NextResponse.json({ error: "bad-request" }, { status: 400 });
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest) {
   try {
     // Save the final plan (with ticked add-ons) so the back-office reminder shows it.
     const plan = buildPlan(picks, tickedAddOns as TreatmentId[]);
-    const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({ firstName: lead.firstName, picks, tickedAddOns, summary })}`;
+    const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({ firstName: lead.firstName, picks, tickedAddOns, summary, markers })}`;
     const contactId = await upsertContact(lead, [LEAD_TAG], planContactFields({ plan, tickedAddOns, summary, pdfUrl }));
     const booked = await createAppointment(contactId, startTime, TITLE);
     if (!booked.ok) {

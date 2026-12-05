@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { groupSlotsByDay } from "@/lib/glow/time";
 import { planInputs, tierName } from "@/lib/glow/packages";
+import { buildMarkers, toPdfMarkers } from "@/lib/glow/face-map";
 
 type Status = "loading" | "ready" | "empty" | "booking" | "booked";
 
@@ -51,6 +52,7 @@ export default function BookingPicker() {
           lead: state.leadData,
           ...(state.glow ? planInputs(state.glow, state.tier, state.tickedAddOns) : { picks: [], tickedAddOns: [] }),
           tier: state.tier,
+          markers: state.glow ? toPdfMarkers(buildMarkers(state.glow, state.tier)) : [],
           summary: state.glow?.overallSummary ?? "",
         }),
       });

@@ -1,4 +1,5 @@
 import { buildPackages, TIERS } from "@/lib/glow/packages";
+import { buildMarkers, toPdfMarkers } from "@/lib/glow/face-map";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
       try {
         const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({
           firstName, picks: glow.picks, tickedAddOns: [], summary: glow.overallSummary ?? "",
+          markers: toPdfMarkers(buildMarkers(glow, "recommended")),
         })}`;
         const contactId = await upsertContact(
           { firstName, lastName, email, phone, marketingConsent },

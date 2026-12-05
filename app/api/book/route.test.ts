@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
 import { resetRateLimits } from "@/lib/rate-limit";
+import { openPlan } from "@/lib/glow/plan-link";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -64,6 +65,15 @@ describe("POST /api/book", () => {
     const note = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/notes"))![1].body);
     expect(note.body).toMatch(/^Package chosen: Ultimate/);
     expect(emails().find((e) => e.contactId === "bo1").html).toContain("Ultimate package");
+  });
+
+  it("keeps the skin map in the private PDF link", async () => {
+    ghl(() => json({ id: "appt1" }));
+    const markers = [{ n: 1, zone: "cheek-r", text: "Cheeks: tone & pigmentation. Treated by Pigment Control Peel" }];
+    await POST(req(body({ markers })));
+    const upsert = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("upsert"))![1].body);
+    const url = upsert.customFields.find((f: any) => f.key === "christmas_glow_plan_pdf").field_value;
+    expect(openPlan(url.split("/api/plan-pdf/")[1])!.markers).toEqual(markers);
   });
 
   it("book returns 409 when GHL rejects the slot", async () => {

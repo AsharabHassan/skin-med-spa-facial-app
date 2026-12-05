@@ -9,18 +9,13 @@ import { ANNUAL_RESET } from "@/lib/glow/menu";
 import { DISCLAIMER, PRICE_HOLD_LINE } from "@/lib/glow/copy";
 import BookingPicker from "@/components/glow/BookingPicker";
 import StepBar from "@/components/glow/StepBar";
+import FaceMap from "@/components/glow/FaceMap";
+import { buildMarkers, toPdfMarkers } from "@/lib/glow/face-map";
 import VideoTestimonials from "@/components/trust/VideoTestimonials";
 import BeforeAfter from "@/components/trust/BeforeAfter";
 import ClinicPhotoGrid from "@/components/trust/ClinicPhotoGrid";
 import AwardsStrip from "@/components/trust/AwardsStrip";
 import DistanceDisplay from "@/components/trust/DistanceDisplay";
-
-const SEVERITY_PILL: Record<string, string> = {
-  healthy: "pill-healthy",
-  mild: "pill-mild",
-  moderate: "pill-moderate",
-};
-const SEVERITY_LABEL: Record<string, string> = { healthy: "Looking good", mild: "Mild", moderate: "Worth treating" };
 
 function sessionsNote(l: PlanLine): string | null {
   if (l.sessions === 1) return null;
@@ -86,11 +81,13 @@ export default function PlanScreen() {
   if (!glow || !plan || !packages) return null;
 
   const chosen = planInputs(glow, tier, tickedAddOns);
+  const markers = buildMarkers(glow, tier);
   const pdfPayload = JSON.stringify({
     firstName: leadData?.firstName ?? "",
     picks: chosen.picks,
     tickedAddOns: chosen.tickedAddOns,
     summary: glow.overallSummary,
+    markers: toPdfMarkers(markers),
   });
   const packageLabel = `${tierName(tier)} package`;
   const name = leadData?.firstName?.trim();
@@ -108,25 +105,10 @@ export default function PlanScreen() {
         <h1 className="font-heading text-[2.2rem] leading-[1.06] text-dark">
           {name ? `${name}, here is your Christmas Glow Plan` : "Here is your Christmas Glow Plan"}
         </h1>
-        <div className="flex gap-4 items-start">
-          {imageDataUrl && (
-            <img src={imageDataUrl} alt="Your selfie" className="w-16 h-20 rounded-xl object-cover flex-shrink-0" />
-          )}
-          <p className="text-[15px] text-dark/80 leading-relaxed">{glow.overallSummary}</p>
-        </div>
+        <p className="text-[15px] text-dark/80 leading-relaxed">{glow.overallSummary}</p>
       </motion.header>
 
-      <section className="space-y-2" aria-labelledby="skin-read">
-        <h2 id="skin-read" className="label-xs">{imageDataUrl ? "What your scan shows" : "Based on your answers"}</h2>
-        <ul className="rounded-[18px] bg-white border border-line divide-y divide-line">
-          {glow.dimensions.map((d) => (
-            <li key={d.id} className="flex items-center justify-between px-4 py-3">
-              <span className="text-[15px] text-dark">{d.name}</span>
-              <span className={SEVERITY_PILL[d.severity]}>{SEVERITY_LABEL[d.severity] ?? d.severity}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <FaceMap imageDataUrl={imageDataUrl} markers={markers} />
 
       {/* Three packages. Recommended is picked by default. */}
       <section className="space-y-3" aria-labelledby="packages-title">

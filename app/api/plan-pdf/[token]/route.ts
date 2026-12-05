@@ -16,6 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
     plan,
     tickedAddOns: ticked,
     summary: data.summary,
+    markers: data.markers,
     createdAt: new Date(data.t),
   });
 
