@@ -35,5 +35,5 @@ export interface AppState {
   tickedAddOns: TreatmentId[];
   /** Chosen package; Recommended until the visitor picks another. */
   tier: Tier;
-  booking: { startTime: string } | null;
+  booking: { startTime: string; kind?: "treatment" | "consult" } | null;
 }

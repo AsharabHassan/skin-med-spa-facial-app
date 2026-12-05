@@ -6,9 +6,22 @@ import { groupSlotsByDay } from "@/lib/glow/time";
 import { planInputs, tierName } from "@/lib/glow/packages";
 import { buildMarkers, toPdfMarkers } from "@/lib/glow/face-map";
 
+export const PLAN_TOKEN_KEY = "christmas-glow-plan-token";
+
+type Mode = "treatment" | "consult";
 type Status = "loading" | "ready" | "empty" | "booking" | "booked";
 
-export default function BookingPicker() {
+const ENDPOINTS: Record<Mode, { slots: string; book: string }> = {
+  treatment: { slots: "/api/treatment/slots", book: "/api/treatment/book" },
+  consult: { slots: "/api/slots", book: "/api/book" },
+};
+const TRY_AGAIN = "We couldn't book that just now. Please try again, or call us on (214) 935-9697.";
+
+/**
+ * treatment: books the Christmas Glow appointment with Romana in Zenoti and sends the
+ * guest to Zenoti's own page to pay the $50 deposit. consult: the free 15-minute call.
+ */
+export default function BookingPicker({ mode }: { mode: Mode }) {
   const { state, dispatch } = useApp();
   const [slots, setSlots] = useState<string[]>([]);
   const [status, setStatus] = useState<Status>(state.booking ? "booked" : "loading");
@@ -22,7 +35,7 @@ export default function BookingPicker() {
   const loadSlots = useCallback(async () => {
     setStatus("loading");
     try {
-      const res = await fetch("/api/slots", { cache: "no-store" });
+      const res = await fetch(ENDPOINTS[mode].slots, { cache: "no-store" });
       const data = await res.json();
       const list: string[] = Array.isArray(data.slots) ? data.slots : [];
       setSlots(list);
@@ -33,7 +46,7 @@ export default function BookingPicker() {
     } catch {
       setStatus("empty");
     }
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     if (!state.booking) loadSlots();
@@ -44,7 +57,7 @@ export default function BookingPicker() {
     setStatus("booking");
     setMessage(null);
     try {
-      const res = await fetch("/api/book", {
+      const res = await fetch(ENDPOINTS[mode].book, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -57,9 +70,18 @@ export default function BookingPicker() {
         }),
       });
       if (res.ok) {
-        dispatch({ type: "SET_BOOKING", startTime: chosen });
-        setStatus("booked");
         const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq;
+        if (mode === "treatment") {
+          const data = await res.json();
+          try {
+            sessionStorage.setItem(PLAN_TOKEN_KEY, data.planToken ?? "");
+          } catch {}
+          fbq?.("track", "InitiateCheckout", { value: 50, currency: "USD" });
+          window.location.href = data.payUrl;
+          return;
+        }
+        dispatch({ type: "SET_BOOKING", startTime: chosen, kind: "consult" });
+        setStatus("booked");
         fbq?.("track", "Schedule");
         return;
       }
@@ -68,39 +90,61 @@ export default function BookingPicker() {
         await loadSlots();
         return;
       }
-      setMessage("We couldn't book that just now. Please try again, or call us on (214) 935-9697.");
+      setMessage(TRY_AGAIN);
       setStatus("ready");
     } catch {
-      setMessage("We couldn't book that just now. Please try again, or call us on (214) 935-9697.");
+      setMessage(TRY_AGAIN);
       setStatus("ready");
     }
   }
 
-  if (status === "booked" && state.booking) {
+  if (state.booking) {
+    if (mode === "consult") return null;
     const [day] = groupSlotsByDay([state.booking.startTime]);
+    const treatment = state.booking.kind === "treatment";
     return (
       <section className="rounded-[18px] bg-pine text-white p-6 space-y-2" data-testid="booking-success" id="book" aria-live="polite">
-        <p className="text-[14px] font-semibold text-white/80">{tierName(state.tier)} package reserved</p>
+        <p className="text-[14px] font-semibold text-white/80">
+          {tierName(state.tier)} package {treatment ? "booked" : "reserved"}
+        </p>
         <h2 className="font-heading text-[1.7rem] leading-tight">
           You&apos;re booked for {day.dayLabel} at {day.slots[0].timeLabel} CT.
         </h2>
         <p className="text-[15px] text-white/85 leading-relaxed">
-          Your skin consultant will call you then to confirm your package and book your first treatment. We&apos;ll confirm by email.
+          {treatment
+            ? "Your $50 deposit is paid and comes off your treatment on the day. See you at the clinic. We've emailed your confirmation."
+            : "Your skin consultant will call you then to confirm your package and book your first treatment. We'll confirm by email."}
         </p>
       </section>
     );
   }
 
   const day = days[Math.min(dayIndex, days.length - 1)];
+  const treatment = mode === "treatment";
+  const titleId = `${mode}-title`;
 
   return (
-    <section className="rounded-[18px] bg-white border border-line p-5 space-y-5 scroll-mt-6" id="book" aria-labelledby="book-title">
+    <section
+      className={`rounded-[18px] bg-white border border-line p-5 space-y-5 scroll-mt-6 ${treatment ? "" : "border-dashed"}`}
+      id={treatment ? "book" : "consult"}
+      aria-labelledby={titleId}
+    >
       <div className="space-y-1">
-        <h2 id="book-title" className="font-heading text-[1.6rem] leading-tight text-dark">Reserve your {tierName(state.tier)} package</h2>
-        <p className="text-[14px] text-gray">
-          Pick a time for a free {minutes ? `${minutes}-minute ` : ""}call. Your skin consultant confirms your package,
-          holds your Christmas prices and books your first treatment. Times are Central Time.
-        </p>
+        <h2 id={titleId} className="font-heading text-[1.6rem] leading-tight text-dark">
+          {treatment ? `Book your ${tierName(state.tier)} package` : "Rather talk it through first?"}
+        </h2>
+        {treatment ? (
+          <p className="text-[14px] text-gray">
+            Pick a time at the clinic in McKinney. You pay a <strong className="text-dark">$50 deposit</strong> now on our
+            secure payment page; it comes off your treatment, and the rest of your Christmas price is paid on the day.
+            The deposit is non-refundable, because Christmas slots are limited. Times are Central Time.
+          </p>
+        ) : (
+          <p className="text-[14px] text-gray">
+            Book a free {minutes ? `${minutes}-minute ` : ""}call instead. A skin consultant goes through your plan and holds
+            your Christmas prices. Times are Central Time.
+          </p>
+        )}
       </div>
 
       {message && <p className="text-[14px] font-semibold text-pink" role="alert">{message}</p>}
@@ -109,7 +153,9 @@ export default function BookingPicker() {
 
       {status === "empty" && (
         <p className="text-[15px] text-dark/80" data-testid="booking-empty">
-          Our online diary is full right now. We&apos;ll text you to arrange a time.
+          {treatment
+            ? "No times are free online right now. Call us on (214) 935-9697 and we'll find you one."
+            : "Our online diary is full right now. We'll text you to arrange a time."}
         </p>
       )}
 
@@ -159,13 +205,16 @@ export default function BookingPicker() {
             </div>
           </div>
 
-          <button className="btn-pink" disabled={!chosen || status === "booking"} onClick={book}>
+          <button className={treatment ? "btn-pink" : "btn-outline"} disabled={!chosen || status === "booking"} onClick={book}>
             {status === "booking"
-              ? "Booking…"
+              ? treatment
+                ? "Holding your time…"
+                : "Booking…"
               : chosen
                 ? (() => {
                     const [d] = groupSlotsByDay([chosen]);
-                    return `Book ${d.dayLabel} at ${d.slots[0].timeLabel}`;
+                    const when = `${d.dayLabel} at ${d.slots[0].timeLabel}`;
+                    return treatment ? `Pay $50 deposit and book ${when}` : `Book my free call, ${when}`;
                   })()
                 : "Choose a time to book"}
           </button>

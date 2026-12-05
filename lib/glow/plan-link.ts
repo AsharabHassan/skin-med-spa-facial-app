@@ -22,14 +22,15 @@ function key(): Buffer {
   return createHash("sha256").update(secret).digest();
 }
 
-export function sealPlan(data: PlanLinkData, createdAt = Date.now()): string {
+/** Encrypts any small JSON value into a URL-safe token (AES-256-GCM, nothing stored). */
+export function sealData(data: object, createdAt = Date.now()): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
   const body = Buffer.concat([cipher.update(JSON.stringify({ ...data, t: createdAt }), "utf8"), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
 }
 
-export function openPlan(token: string): (PlanLinkData & { t: number }) | null {
+export function openData<T>(token: string, maxAgeMs = MAX_AGE_MS): (T & { t: number }) | null {
   try {
     const raw = Buffer.from(token, "base64url");
     if (raw.length < 29) return null;
@@ -37,9 +38,12 @@ export function openPlan(token: string): (PlanLinkData & { t: number }) | null {
     decipher.setAuthTag(raw.subarray(12, 28));
     const json = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
     const data = JSON.parse(json);
-    if (typeof data.t !== "number" || Date.now() - data.t > MAX_AGE_MS) return null;
+    if (typeof data.t !== "number" || Date.now() - data.t > maxAgeMs) return null;
     return data;
   } catch {
     return null;
   }
 }
+
+export const sealPlan = (data: PlanLinkData, createdAt = Date.now()): string => sealData(data, createdAt);
+export const openPlan = (token: string) => openData<PlanLinkData>(token);

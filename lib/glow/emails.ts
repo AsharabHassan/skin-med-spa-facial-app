@@ -78,3 +78,41 @@ export function backOfficeEmail(i: Base & { name: string; phone: string; email: 
       `<p style="font-size:13px;color:#6F6168">Sent automatically by the Christmas Glow Plan app. The plan is also in the client's notes in GoHighLevel.</p></div>`,
   };
 }
+
+export function treatmentBookedEmail(i: Base & { firstName: string; when: string; packageName: string }) {
+  return {
+    subject: `You're booked: Christmas Glow appointment, ${i.when}`,
+    html: shell(
+      "#24594F",
+      `You're booked, ${esc(i.firstName)}`,
+      p(`Your Christmas Glow appointment is on <strong>${esc(i.when)}</strong> at SKIN Med Spa &amp; Laser, ${esc(CLINIC.address)}.`) +
+        p(`We have your <strong>$50 deposit</strong>. It is taken off your treatment on the day, and the rest of your Christmas price is paid at the clinic. The deposit is non-refundable, because Christmas slots are limited.`) +
+        p(`Your ${esc(i.packageName)} package, at our Christmas prices:`) +
+        i.planHtml +
+        button(i.pdfUrl, "Download my plan (PDF)") +
+        p(`Need to move your time? Call ${PHONE_LINK} or reply to this email.`)
+    ),
+  };
+}
+
+export function treatmentOfficeEmail(i: Base & { name: string; phone: string; email: string; when: string; total: string }) {
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:2px 14px 2px 0;color:#6F6168">${k}</td><td style="padding:2px 0">${v}</td></tr>`;
+  return {
+    subject: `New Christmas Glow appointment: ${i.name}, ${i.when} ($50 deposit paid)`,
+    html:
+      `<div style="font-family:Arial,Helvetica,sans-serif;color:#2B2026;max-width:600px">` +
+      `<h2 style="font-family:Georgia,serif;font-weight:normal;margin:0 0 10px">New Christmas Glow appointment, deposit paid</h2>` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.6;margin-bottom:16px">` +
+      row("Client", `<strong>${esc(i.name)}</strong>`) +
+      row("Phone", `<a href="tel:${esc(i.phone)}">${esc(i.phone)}</a>`) +
+      row("Email", esc(i.email)) +
+      row("Time", esc(i.when)) +
+      row("Deposit", "$50 paid online in Zenoti (non-refundable), take it off the bill") +
+      row("Christmas total", esc(i.total)) +
+      `</table>` +
+      i.planHtml +
+      button(i.pdfUrl, "Open the plan PDF") +
+      `<p style="font-size:13px;color:#6F6168">Sent automatically by the Christmas Glow Plan app. The appointment is in Zenoti with Romana; the plan is in its notes and in GoHighLevel.</p></div>`,
+  };
+}

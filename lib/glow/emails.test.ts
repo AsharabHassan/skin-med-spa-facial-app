@@ -29,3 +29,26 @@ describe("emails", () => {
     expect(e.html).not.toContain("<b>x</b>");
   });
 });
+
+import { treatmentBookedEmail, treatmentOfficeEmail } from "./emails";
+
+describe("treatment emails", () => {
+  const base = { planHtml: "<table>plan</table>", pdfUrl: "https://x/p" };
+
+  it("confirms the treatment appointment, the $50 deposit and that it is non-refundable", () => {
+    const m = treatmentBookedEmail({ ...base, firstName: "Ana <b>", when: "Thu, Dec 10 at 1:00 PM CT", packageName: "Ultimate" });
+    expect(m.subject).toBe("You're booked: Christmas Glow appointment, Thu, Dec 10 at 1:00 PM CT");
+    expect(m.html).toContain("$50 deposit");
+    expect(m.html).toContain("non-refundable");
+    expect(m.html).toContain("taken off");
+    expect(m.html).toContain("Ultimate");
+    expect(m.html).not.toContain("<b>");
+  });
+
+  it("tells the clinic straight away, with the package and Christmas total", () => {
+    const m = treatmentOfficeEmail({ ...base, name: "Ana Lee", phone: "214", email: "a@x.com", when: "Thu", total: "$1,946 (Recommended package)" });
+    expect(m.subject).toBe("New Christmas Glow appointment: Ana Lee, Thu ($50 deposit paid)");
+    expect(m.html).toContain("$1,946 (Recommended package)");
+    expect(m.html).toContain("$50");
+  });
+});

@@ -212,13 +212,16 @@ export default function PlanScreen() {
           </div>
           <p className="text-[14px] text-dark leading-relaxed">{PRICE_HOLD_LINE}</p>
           <p className="text-[13px] text-gray">
-            Want the whole year covered? Ask about the {ANNUAL_RESET.name} ({formatUsd(ANNUAL_RESET.price)}) at your consultation.
+            Want the whole year covered? Ask about the {ANNUAL_RESET.name} ({formatUsd(ANNUAL_RESET.price)}) at the clinic.
           </p>
           <a href="#book" className="btn-pink" data-testid="book-package">Book this package</a>
+          <a href="#consult" className="block text-center text-[14px] font-semibold text-pink underline underline-offset-4">Or book a free call first</a>
         </div>
       </motion.article>
 
-      <BookingPicker />
+      <BookingPicker mode="treatment" />
+
+      <BookingPicker mode="consult" />
 
       <form method="POST" action="/api/plan-pdf" target="_blank" className="-mt-4">
         <input type="hidden" name="payload" value={pdfPayload} />

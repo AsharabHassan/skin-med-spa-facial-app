@@ -15,7 +15,7 @@ type Action =
   | { type: "SET_LEAD"; lead: LeadData }
   | { type: "TOGGLE_ADD_ON"; id: TreatmentId }
   | { type: "SET_TIER"; tier: Tier }
-  | { type: "SET_BOOKING"; startTime: string }
+  | { type: "SET_BOOKING"; startTime: string; kind?: "treatment" | "consult" }
   | { type: "RESTORE"; state: AppState }
   | { type: "RESET" };
 
@@ -52,7 +52,7 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_TIER":
       return { ...state, tier: action.tier };
     case "SET_BOOKING":
-      return { ...state, booking: { startTime: action.startTime } };
+      return { ...state, booking: { startTime: action.startTime, kind: action.kind ?? "consult" } };
     case "RESTORE":
       return action.state;
     case "RESET":
