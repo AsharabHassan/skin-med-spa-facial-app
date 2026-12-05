@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { addNote, createAppointment, upsertContact } from "@/lib/ghl-calendar";
+import { addNote, addTags, createAppointment, upsertContact } from "@/lib/ghl-calendar";
+import { allow, clientIp } from "@/lib/rate-limit";
 import { buildPlan } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
 import type { TreatmentId } from "@/lib/glow/menu";
 
-const TAGS = ["christmas-glow-2026", "online-consultation-booked"];
+const LEAD_TAG = "christmas-glow-2026";
+const BOOKED_TAG = "online-consultation-booked";
 const TITLE = "Christmas Glow – Free Online Consultation";
 
 const bodySchema = z.object({
@@ -23,6 +25,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  if (!allow(`book:${clientIp(req)}`, 3, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "too-many" }, { status: 429 });
+  }
   let parsed;
   try {
     parsed = bodySchema.safeParse(await req.json());
@@ -37,13 +42,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const contactId = await upsertContact(lead, TAGS);
+    const contactId = await upsertContact(lead, [LEAD_TAG]);
     const booked = await createAppointment(contactId, startTime, TITLE);
     if (!booked.ok) {
       return booked.slotTaken
         ? NextResponse.json({ error: "slot-taken" }, { status: 409 })
         : NextResponse.json({ error: "booking-failed" }, { status: 502 });
     }
+    await addTags(contactId, [BOOKED_TAG]);
     const plan = buildPlan(picks, tickedAddOns as TreatmentId[]);
     await addNote(contactId, planSummaryText(plan, tickedAddOns, summary));
     return NextResponse.json({ ok: true });

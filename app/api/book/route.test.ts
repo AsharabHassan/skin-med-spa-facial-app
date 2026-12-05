@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
+import { resetRateLimits } from "@/lib/rate-limit";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -18,16 +19,18 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 const req = (b: unknown) => new Request("http://x/api/book", { method: "POST", body: JSON.stringify(b) }) as any;
 
-function ghl(appointmentResponse: Response) {
+function ghl(makeAppointmentResponse: () => Response) {
   fetchMock.mockImplementation(async (url: string) => {
     if (url.includes("/contacts/upsert")) return json({ contact: { id: "c1" } });
-    if (url.includes("/appointments")) return appointmentResponse;
+    if (url.includes("/appointments")) return makeAppointmentResponse();
     if (url.includes("/notes")) return json({ note: { id: "n1" } });
+    if (url.includes("/tags")) return json({ tags: [] });
     return json({}, 404);
   });
 }
 
 beforeEach(() => {
+  resetRateLimits();
   fetchMock.mockReset();
   process.env.GHL_API_KEY = "k";
   process.env.GHL_LOCATION_ID = "loc";
@@ -36,20 +39,37 @@ beforeEach(() => {
 
 describe("POST /api/book", () => {
   it("books, tags the contact and writes the plan note", async () => {
-    ghl(json({ id: "appt1" }));
+    ghl(() => json({ id: "appt1" }));
     const res = await POST(req(body()));
     expect(res.status).toBe(200);
     const upsert = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("upsert"))![1].body);
-    expect(upsert.tags).toEqual(expect.arrayContaining(["christmas-glow-2026", "online-consultation-booked"]));
+    expect(upsert.tags).toEqual(["christmas-glow-2026"]);
+    const tags = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/contacts/c1/tags"))![1].body);
+    expect(tags.tags).toEqual(["online-consultation-booked"]);
     const note = JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).includes("/notes"))![1].body);
     expect(note.body).toContain("$1,797");
   });
 
   it("book returns 409 when GHL rejects the slot", async () => {
-    ghl(json({ message: "slot not available" }, 422));
+    ghl(() => json({ message: "slot not available" }, 422));
     const res = await POST(req(body()));
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("slot-taken");
+  });
+
+  it("does not tag the contact as booked when the booking fails", async () => {
+    ghl(() => json({ message: "slot not available" }, 422));
+    await POST(req(body()));
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/tags"))).toBe(false);
+  });
+
+  it("limits repeated bookings from one address", async () => {
+    ghl(() => json({ id: "appt1" }));
+    const fromIp = (b: unknown) =>
+      new Request("http://x/api/book", { method: "POST", body: JSON.stringify(b), headers: { "x-forwarded-for": "9.9.9.9" } }) as any;
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push((await POST(fromIp(body()))).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
   });
 
   it("book returns 400 for a past startTime", async () => {

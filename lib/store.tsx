@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useReducer, ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, ReactNode } from "react";
+import { STORAGE_KEY, fromSaved, toSaved } from "./persist";
 import { AppState, Screen, LeadData } from "./types";
 import type { GlowAnalysis, QuizAnswers } from "./glow/schema";
 import type { TreatmentId } from "./glow/menu";
@@ -13,6 +14,7 @@ type Action =
   | { type: "SET_LEAD"; lead: LeadData }
   | { type: "TOGGLE_ADD_ON"; id: TreatmentId }
   | { type: "SET_BOOKING"; startTime: string }
+  | { type: "RESTORE"; state: AppState }
   | { type: "RESET" };
 
 const initialState: AppState = {
@@ -46,6 +48,8 @@ function reducer(state: AppState, action: Action): AppState {
       };
     case "SET_BOOKING":
       return { ...state, booking: { startTime: action.startTime } };
+    case "RESTORE":
+      return action.state;
     case "RESET":
       return initialState;
     default:
@@ -57,6 +61,25 @@ const AppContext = createContext<{ state: AppState; dispatch: React.Dispatch<Act
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const restored = useRef(false);
+
+  // Instagram / Facebook browsers can reload the page (e.g. after opening the PDF).
+  // Keep the plan for this browser session so the visitor lands back on it.
+  useEffect(() => {
+    try {
+      const saved = fromSaved(sessionStorage.getItem(STORAGE_KEY));
+      if (saved) dispatch({ type: "RESTORE", state: saved });
+    } catch {}
+    restored.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (state.screen === "results") sessionStorage.setItem(STORAGE_KEY, toSaved(state));
+    } catch {}
+  }, [state]);
+
   return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
 }
 

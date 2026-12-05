@@ -23,6 +23,7 @@ PICKING RULES
 - At least one pick must be a quick, no-downtime treatment that can be done before Christmas.
 - Each "reason" is one warm sentence spoken to the visitor ("you"), explaining why it suits their skin.
 - Never use the words guaranteed, proven, cure or diagnosis. Never be negative or alarming.
+- Never say course treatments (fotona-4d-facelift, fotona-neck-lift, ipl-photofacial) give results by Christmas: they start in January.
 - Return valid JSON only, no markdown.`;
 
 const OUTPUT = `Return exactly this JSON shape:

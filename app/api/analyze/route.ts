@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { buildGlowPrompt } from "@/lib/glow/prompt";
 import { glowAnalysisSchema, quizAnswersSchema } from "@/lib/glow/schema";
+import { guardPicks } from "@/lib/glow/guard";
+import { allow, clientIp } from "@/lib/rate-limit";
 
 const MODEL = "claude-opus-5-5";
 const MAX_BASE64_BYTES = 5 * 1024 * 1024;
@@ -15,6 +17,9 @@ function fail(status: number, error: string) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!allow(`analyze:${clientIp(req)}`, 10, 60 * 60 * 1000)) {
+    return fail(429, "Too many scans from this connection. Please try again later.");
+  }
   try {
     const { imageDataUrl, answers } = await req.json();
 
@@ -61,7 +66,7 @@ export async function POST(req: NextRequest) {
       return fail(500, "Analysis failed. Please try again.");
     }
 
-    return NextResponse.json({ result: result.data });
+    return NextResponse.json({ result: { ...result.data, picks: guardPicks(result.data.picks) } });
   } catch (error) {
     console.error("Analysis error:", error);
     return fail(500, "Analysis failed. Please try again.");

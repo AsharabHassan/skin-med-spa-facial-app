@@ -153,16 +153,15 @@ export default function PlanScreen() {
           <p className="font-body text-[0.85rem] text-dark font-semibold leading-relaxed">{PRICE_HOLD_LINE}</p>
         </div>
 
+        <BookingPicker />
+
         {/* PDF (form POST so it opens inside Instagram / Facebook browsers) */}
         <form ref={formRef} method="POST" action="/api/plan-pdf" target="_blank">
           <input type="hidden" name="payload" value={pdfPayload} />
           <button type="submit" className="btn-outline w-full">Download my plan (PDF)</button>
         </form>
 
-        <div className="w-full h-px bg-gradient-to-r from-transparent via-pink to-transparent" />
-
-        <BookingPicker />
-
+        
         <div className="w-full h-px bg-gradient-to-r from-transparent via-pink to-transparent my-2" />
         <VideoTestimonials />
         <BeforeAfter />

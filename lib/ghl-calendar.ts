@@ -66,7 +66,7 @@ export async function createAppointment(
   startIso: string,
   title: string
 ): Promise<{ ok: true; id: string } | { ok: false; slotTaken: boolean }> {
-  const minutes = Number(process.env.GHL_CONSULT_MINUTES) || 30;
+  const minutes = Number(process.env.GHL_CONSULT_MINUTES) || 15;
   const start = new Date(startIso);
   const end = new Date(start.getTime() + minutes * 60 * 1000);
   const res = await fetch(`${BASE}/calendars/events/appointments`, {
@@ -87,7 +87,7 @@ export async function createAppointment(
     return { ok: true, id: (data.id ?? data.appointment?.id ?? "") as string };
   }
   const text = await res.text();
-  console.error("GHL create appointment failed:", res.status, text.slice(0, 300));
+  console.error("GHL create appointment failed:", res.status);
   return { ok: false, slotTaken: res.status >= 400 && res.status < 500 && /slot|availab/i.test(text) };
 }
 
@@ -98,4 +98,13 @@ export async function addNote(contactId: string, body: string): Promise<void> {
     body: JSON.stringify({ body }),
   });
   if (!res.ok) console.error("GHL add note failed:", res.status);
+}
+
+export async function addTags(contactId: string, tags: string[]): Promise<void> {
+  const res = await fetch(`${BASE}/contacts/${contactId}/tags`, {
+    method: "POST",
+    headers: headers("2021-07-28"),
+    body: JSON.stringify({ tags }),
+  });
+  if (!res.ok) console.error("GHL add tags failed:", res.status);
 }

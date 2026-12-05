@@ -36,7 +36,15 @@ describe("getFreeSlots", () => {
 });
 
 describe("createAppointment", () => {
-  it("books 30 minutes and keeps GHL's free-slot check on", async () => {
+  it("defaults to the 15-minute consultation calendar length", async () => {
+    fetchMock.mockResolvedValue(json({ id: "appt1" }));
+    await createAppointment("c1", "2026-12-09T10:30:00-06:00", "T");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(new Date(body.endTime).getTime() - new Date(body.startTime).getTime()).toBe(15 * 60 * 1000);
+  });
+
+  it("books the configured length and keeps GHL's free-slot check on", async () => {
+    process.env.GHL_CONSULT_MINUTES = "30";
     fetchMock.mockResolvedValue(json({ id: "appt1" }));
     const r = await createAppointment("c1", "2026-12-09T10:30:00-06:00", "T");
     expect(r).toEqual({ ok: true, id: "appt1" });
