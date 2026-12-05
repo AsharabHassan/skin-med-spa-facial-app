@@ -95,8 +95,8 @@ The menu lives in one data file so prices can change without touching the AI pro
 
 - **AI key:** the facial app's key was replaced on 22 Nov 2026 and has credit; reuse it.
 - **Pixel:** use the pixel the live facial app has in Vercel (`NEXT_PUBLIC_META_PIXEL_ID`), confirmed in Ads
-  Manager as 420397029604882 before launch (`.env.example` is stale). `Lead` fires on the form as now; a `Schedule`
-  event for booked consults is sent from GHL when the calendar booking happens (part of the GHL workflow gate).
+  Manager as 420397029604882 before launch (`.env.example` is stale). `Lead` fires on the form as now; a browser `Schedule`
+  event fires when the in-app booking succeeds (a server-side Schedule from GHL can be added with the GHL workflow).
 - **Booking:** the GHL appointment is created through the GHL API in the online-consultation calendar, and the
   contact is tagged `christmas-glow-2026`, so bookings can be counted by tag.
 - **Open pricing points, settled with defaults (owner said keep it simple):** Christmas prices held if the plan is
