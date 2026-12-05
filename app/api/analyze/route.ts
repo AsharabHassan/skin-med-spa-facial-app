@@ -1,83 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
-import { SKIN_ANALYSIS_PROMPT } from "@/lib/prompts";
+import { buildGlowPrompt } from "@/lib/glow/prompt";
+import { glowAnalysisSchema, quizAnswersSchema } from "@/lib/glow/schema";
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
-
+const MODEL = "claude-opus-5-5";
 const MAX_BASE64_BYTES = 5 * 1024 * 1024;
 
-const skinDimensionSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  concern: z.string(),
-  severity: z.enum(["healthy", "mild", "moderate"]),
-  highlightAreas: z.array(z.string()),
-});
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-const facialRecommendationSchema = z.object({
-  rank: z.number(),
-  facialName: z.string(),
-  matchReason: z.string(),
-  shortDescription: z.string(),
-});
+type ImageMedia = "image/jpeg" | "image/png" | "image/webp";
 
-const analysisResultSchema = z.object({
-  skinType: z.string(),
-  estimatedAgeRange: z.string(),
-  overallSummary: z.string(),
-  dimensions: z.array(skinDimensionSchema).length(5),
-  recommendations: z.array(facialRecommendationSchema).length(3),
-});
+function fail(status: number, error: string) {
+  return NextResponse.json({ error }, { status });
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const { imageDataUrl } = await req.json();
+    const { imageDataUrl, answers } = await req.json();
 
-    if (!imageDataUrl || !imageDataUrl.startsWith("data:image/")) {
-      return NextResponse.json({ error: "Invalid image data" }, { status: 400 });
+    let content: Anthropic.MessageParam["content"];
+
+    if (typeof imageDataUrl === "string" && imageDataUrl.startsWith("data:image/")) {
+      const base64 = imageDataUrl.split(",")[1] ?? "";
+      if (base64.length > MAX_BASE64_BYTES) return fail(413, "Image too large. Please use a smaller photo.");
+      const mediaType = imageDataUrl.split(";")[0].split(":")[1] as ImageMedia;
+      content = [
+        { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+        { type: "text", text: buildGlowPrompt("photo") },
+      ];
+    } else {
+      const parsedAnswers = quizAnswersSchema.safeParse(answers);
+      if (!parsedAnswers.success) return fail(400, "Send a photo or answer the questions.");
+      content = [{ type: "text", text: buildGlowPrompt("answers", parsedAnswers.data) }];
     }
-
-    const base64 = imageDataUrl.split(",")[1];
-
-    if (base64.length > MAX_BASE64_BYTES) {
-      return NextResponse.json(
-        { error: "Image too large. Please use a smaller photo." },
-        { status: 413 }
-      );
-    }
-
-    const mediaType = imageDataUrl.split(";")[0].split(":")[1] as
-      | "image/jpeg"
-      | "image/png"
-      | "image/webp";
 
     const message = await anthropic.messages.create({
-      model: "claude-sonnet-4-6",
+      model: MODEL,
       max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: { type: "base64", media_type: mediaType, data: base64 },
-            },
-            {
-              type: "text",
-              text: SKIN_ANALYSIS_PROMPT,
-            },
-          ],
-        },
-      ],
+      messages: [{ role: "user", content }],
     });
 
-    const responseText =
-      message.content[0].type === "text" ? message.content[0].text : "";
-
-    const cleanedText = responseText
+    const textBlock = message.content.find((b) => b.type === "text");
+    const cleaned = (textBlock && "text" in textBlock ? textBlock.text : "")
       .trim()
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/\s*```$/, "")
@@ -85,30 +49,21 @@ export async function POST(req: NextRequest) {
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(cleanedText);
+      parsed = JSON.parse(cleaned);
     } catch {
-      console.error("Claude returned non-JSON:", responseText.slice(0, 200));
-      return NextResponse.json(
-        { error: "Analysis failed. Please try again." },
-        { status: 500 }
-      );
+      console.error("Model returned non-JSON:", cleaned.slice(0, 200));
+      return fail(500, "Analysis failed. Please try again.");
     }
 
-    const result = analysisResultSchema.safeParse(parsed);
+    const result = glowAnalysisSchema.safeParse(parsed);
     if (!result.success) {
-      console.error("Claude response failed schema validation:", result.error);
-      return NextResponse.json(
-        { error: "Analysis failed. Please try again." },
-        { status: 500 }
-      );
+      console.error("Model response failed schema validation:", result.error);
+      return fail(500, "Analysis failed. Please try again.");
     }
 
     return NextResponse.json({ result: result.data });
   } catch (error) {
     console.error("Analysis error:", error);
-    return NextResponse.json(
-      { error: "Analysis failed. Please try again." },
-      { status: 500 }
-    );
+    return fail(500, "Analysis failed. Please try again.");
   }
 }
