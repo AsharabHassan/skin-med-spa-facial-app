@@ -1,26 +1,28 @@
 "use client";
 
 import { createContext, useContext, useReducer, ReactNode } from "react";
-import { AppState, Screen, SkinAnalysisResult, LeadData } from "./types";
+import { AppState, Screen, LeadData } from "./types";
+import type { GlowAnalysis, QuizAnswers } from "./glow/schema";
+import type { TreatmentId } from "./glow/menu";
 
 type Action =
   | { type: "SET_SCREEN"; screen: Screen }
   | { type: "SET_IMAGE"; imageDataUrl: string }
-  | { type: "SET_ANALYSIS"; result: SkinAnalysisResult }
+  | { type: "SET_ANSWERS"; answers: QuizAnswers }
+  | { type: "SET_GLOW"; glow: GlowAnalysis }
   | { type: "SET_LEAD"; lead: LeadData }
-  | { type: "SHOW_MEMBERSHIP_POPUP" }
-  | { type: "SET_SELECTED_RECOMMENDATION"; index: number }
-  | { type: "SELECT_MEMBERSHIP" }
+  | { type: "TOGGLE_ADD_ON"; id: TreatmentId }
+  | { type: "SET_BOOKING"; startTime: string }
   | { type: "RESET" };
 
 const initialState: AppState = {
   screen: "landing",
   imageDataUrl: null,
-  analysisResult: null,
+  answers: null,
+  glow: null,
   leadData: null,
-  membershipPopupShown: false,
-  selectedRecommendationIndex: 0,
-  membershipSelected: false,
+  tickedAddOns: [],
+  booking: null,
 };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -28,17 +30,22 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_SCREEN":
       return { ...state, screen: action.screen };
     case "SET_IMAGE":
-      return { ...state, imageDataUrl: action.imageDataUrl };
-    case "SET_ANALYSIS":
-      return { ...state, analysisResult: action.result };
+      return { ...state, imageDataUrl: action.imageDataUrl, answers: null };
+    case "SET_ANSWERS":
+      return { ...state, answers: action.answers, imageDataUrl: null };
+    case "SET_GLOW":
+      return { ...state, glow: action.glow };
     case "SET_LEAD":
       return { ...state, leadData: action.lead };
-    case "SHOW_MEMBERSHIP_POPUP":
-      return { ...state, membershipPopupShown: true };
-    case "SET_SELECTED_RECOMMENDATION":
-      return { ...state, selectedRecommendationIndex: action.index, membershipSelected: false };
-    case "SELECT_MEMBERSHIP":
-      return { ...state, membershipSelected: true, selectedRecommendationIndex: -1 };
+    case "TOGGLE_ADD_ON":
+      return {
+        ...state,
+        tickedAddOns: state.tickedAddOns.includes(action.id)
+          ? state.tickedAddOns.filter((id) => id !== action.id)
+          : [...state.tickedAddOns, action.id],
+      };
+    case "SET_BOOKING":
+      return { ...state, booking: { startTime: action.startTime } };
     case "RESET":
       return initialState;
     default:
@@ -46,18 +53,11 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-const AppContext = createContext<{
-  state: AppState;
-  dispatch: React.Dispatch<Action>;
-} | null>(null);
+const AppContext = createContext<{ state: AppState; dispatch: React.Dispatch<Action> } | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
-  return (
-    <AppContext.Provider value={{ state, dispatch }}>
-      {children}
-    </AppContext.Provider>
-  );
+  return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

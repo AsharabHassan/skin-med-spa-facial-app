@@ -8,7 +8,7 @@ import { leadSchema, LeadFormData } from "@/lib/validation";
 
 export default function GateScreen() {
   const { state, dispatch } = useApp();
-  const hasScan = !!state.analysisResult;
+  const hasScan = !!state.glow;
 
   const {
     register,
@@ -39,7 +39,8 @@ export default function GateScreen() {
         email: data.email,
         phone: data.phone,
         marketingConsent: data.marketingConsent,
-        analysisResult: state.analysisResult,
+        glow: state.glow,
+        answers: state.answers,
         metaEventId,
         metaEventSourceUrl: window.location.href,
         metaUserAgent: navigator.userAgent,

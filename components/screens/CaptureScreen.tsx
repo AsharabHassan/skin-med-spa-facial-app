@@ -42,7 +42,7 @@ export default function CaptureScreen() {
 
   function handleSkip() {
     stopCamera();
-    dispatch({ type: "SET_SCREEN", screen: "gate" });
+    dispatch({ type: "SET_SCREEN", screen: "questions" });
   }
 
   return (

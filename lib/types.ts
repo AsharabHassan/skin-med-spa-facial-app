@@ -1,6 +1,10 @@
+import type { GlowAnalysis, QuizAnswers } from "./glow/schema";
+import type { TreatmentId } from "./glow/menu";
+
 export type Screen =
   | "landing"
   | "capture"
+  | "questions"
   | "analyzing"
   | "gate"
   | "results";
@@ -11,21 +15,6 @@ export interface SkinDimension {
   concern: string;
   severity: "healthy" | "mild" | "moderate";
   highlightAreas: string[];
-}
-
-export interface FacialRecommendation {
-  rank: number;
-  facialName: string;
-  matchReason: string;
-  shortDescription: string;
-}
-
-export interface SkinAnalysisResult {
-  skinType: string;
-  estimatedAgeRange: string;
-  overallSummary: string;
-  dimensions: SkinDimension[];
-  recommendations: FacialRecommendation[];
 }
 
 export interface LeadData {
@@ -39,16 +28,9 @@ export interface LeadData {
 export interface AppState {
   screen: Screen;
   imageDataUrl: string | null;
-  analysisResult: SkinAnalysisResult | null;
+  answers: QuizAnswers | null;
+  glow: GlowAnalysis | null;
   leadData: LeadData | null;
-  membershipPopupShown: boolean;
-  selectedRecommendationIndex: number;
-  membershipSelected: boolean;
-}
-
-export interface FacialPricing {
-  facialId: string;
-  facialName: string;
-  price: number; // in cents (e.g., 15000 = $150.00)
-  duration: string;
+  tickedAddOns: TreatmentId[];
+  booking: { startTime: string } | null;
 }

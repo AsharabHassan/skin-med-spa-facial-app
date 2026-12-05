@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useApp } from "@/lib/store";
 import { REVIEWS } from "@/lib/reviews";
+import { fallbackAnalysis } from "@/lib/glow/fallback";
 
 const DIMENSIONS = [
   { id: "01", name: "TEXTURE & PORES" },
@@ -21,7 +22,7 @@ export default function AnalyzingScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const runAnalysis = useCallback(async () => {
-    if (!state.imageDataUrl) {
+    if (!state.imageDataUrl && !state.answers) {
       dispatch({ type: "SET_SCREEN", screen: "capture" });
       return;
     }
@@ -34,14 +35,18 @@ export default function AnalyzingScreen() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageDataUrl: state.imageDataUrl }),
+        body: JSON.stringify(state.imageDataUrl ? { imageDataUrl: state.imageDataUrl } : { answers: state.answers }),
         signal: controller.signal,
       });
       clearTimeout(timeout);
       const data = await res.json();
 
       if (data.result) {
-        dispatch({ type: "SET_ANALYSIS", result: data.result });
+        dispatch({ type: "SET_GLOW", glow: data.result });
+        dispatch({ type: "SET_SCREEN", screen: "gate" });
+      } else if (state.answers) {
+        // No-photo path: never leave the visitor without a plan
+        dispatch({ type: "SET_GLOW", glow: fallbackAnalysis(state.answers) });
         dispatch({ type: "SET_SCREEN", screen: "gate" });
       } else if (data.error?.includes("face")) {
         setError("We couldn't detect a face. Please try again with a clear, well-lit selfie.");
@@ -50,9 +55,14 @@ export default function AnalyzingScreen() {
       }
     } catch {
       clearTimeout(timeout);
+      if (state.answers) {
+        dispatch({ type: "SET_GLOW", glow: fallbackAnalysis(state.answers) });
+        dispatch({ type: "SET_SCREEN", screen: "gate" });
+        return;
+      }
       setError("Analysis failed. Please try again.");
     }
-  }, [state.imageDataUrl, dispatch]);
+  }, [state.imageDataUrl, state.answers, dispatch]);
 
   useEffect(() => {
     runAnalysis();
@@ -130,9 +140,9 @@ export default function AnalyzingScreen() {
               {/* Never leave a visitor stuck: if the scan keeps failing, let them still request their plan */}
               <button
                 className="font-mono text-[10px] text-gray tracking-wide underline underline-offset-4 hover:text-pink transition-colors"
-                onClick={() => dispatch({ type: "SET_SCREEN", screen: "gate" })}
+                onClick={() => dispatch({ type: "SET_SCREEN", screen: "questions" })}
               >
-                Continue without the scan, get my free facial plan
+                Answer 3 quick questions instead
               </button>
             </div>
           ) : (

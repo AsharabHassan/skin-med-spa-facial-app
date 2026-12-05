@@ -6,7 +6,8 @@ import LandingScreen from "@/components/screens/LandingScreen";
 import CaptureScreen from "@/components/screens/CaptureScreen";
 import AnalyzingScreen from "@/components/screens/AnalyzingScreen";
 import GateScreen from "@/components/screens/GateScreen";
-import ResultsScreen from "@/components/screens/ResultsScreen";
+import PlanScreen from "@/components/screens/PlanScreen";
+import QuestionsScreen from "@/components/screens/QuestionsScreen";
 
 function ScreenRouter() {
   const { state } = useApp();
@@ -14,9 +15,10 @@ function ScreenRouter() {
   const screens = {
     landing:   <LandingScreen />,
     capture:   <CaptureScreen />,
+    questions: <QuestionsScreen />,
     analyzing: <AnalyzingScreen />,
     gate:      <GateScreen />,
-    results:   <ResultsScreen />,
+    results:   <PlanScreen />,
   };
 
   return (
