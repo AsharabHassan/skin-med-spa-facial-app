@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getFreeSlots, createAppointment, sendEmail, upsertContact } from "./ghl-calendar";
+import { getFreeSlots, createAppointment, sendEmail, upsertContact, officeContactId } from "./ghl-calendar";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -95,5 +95,15 @@ describe("upsertContact", () => {
     fetchMock.mockResolvedValue(json({ contact: { id: "bo1" } }));
     await upsertContact({ firstName: "SKIN", lastName: "Back Office", email: "o@x.co", phone: "", marketingConsent: false }, ["t"]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("phone");
+  });
+});
+
+describe("officeContactId", () => {
+  it("uses the existing contact for the clinic inbox and never renames it", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      new Response(JSON.stringify(String(url).includes("/contacts/search/duplicate") ? { contact: { id: "romana1" } } : {}), { status: 200 })
+    );
+    expect(await officeContactId("office@example.com")).toBe("romana1");
+    expect(fetchMock.mock.calls.some((c: any) => String(c[0]).includes("/contacts/upsert"))).toBe(false);
   });
 });

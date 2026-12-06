@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { addNote, addTags, createAppointment, sendEmail, upsertContact } from "@/lib/ghl-calendar";
+import { addNote, addTags, createAppointment, sendEmail, upsertContact, officeContactId } from "@/lib/ghl-calendar";
 import { bookedEmail, backOfficeEmail } from "@/lib/glow/emails";
 import { groupSlotsByDay } from "@/lib/glow/time";
 import { formatUsd } from "@/lib/glow/plan";
@@ -93,10 +93,7 @@ async function sendBookingEmails(i: {
 
     const office = process.env.BACK_OFFICE_EMAIL;
     if (!office) return;
-    const officeId = await upsertContact(
-      { firstName: "SKIN", lastName: "Back Office", email: office, phone: "", marketingConsent: false },
-      ["internal-back-office"]
-    );
+    const officeId = await officeContactId(office);
     const mail = backOfficeEmail({
       name: `${i.lead.firstName} ${i.lead.lastName}`.trim(),
       phone: i.lead.phone,

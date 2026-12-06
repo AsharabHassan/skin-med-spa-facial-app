@@ -194,3 +194,20 @@ export async function getContactPlanToken(contactId: string): Promise<string | n
   }
 }
 
+/**
+ * The clinic inbox's contact. Uses the existing contact for that email as it is
+ * (never renames a staff member's own contact); creates one only if none exists.
+ */
+export async function officeContactId(email: string): Promise<string> {
+  try {
+    const id = await findContactIdByEmail(email);
+    if (id) return id;
+  } catch (err) {
+    console.error("GHL office contact lookup failed:", err);
+  }
+  return upsertContact(
+    { firstName: "SKIN", lastName: "Back Office", email, phone: "", marketingConsent: false },
+    ["internal-back-office"]
+  );
+}
+

@@ -8,7 +8,7 @@ import { packagesEmailHtml, planContactFields } from "@/lib/glow/ghl-fields";
 import { newPlanOfficeEmail, planEmail } from "@/lib/glow/emails";
 import { sealResume } from "@/lib/glow/plan-link";
 import { shortCode } from "@/lib/glow/short-link";
-import { sendEmail, upsertContact } from "@/lib/ghl-calendar";
+import { sendEmail, upsertContact, officeContactId } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
 function sha256(value: string): string {
@@ -126,10 +126,7 @@ export async function POST(req: NextRequest) {
         const office = process.env.BACK_OFFICE_EMAIL;
         if (office) {
           try {
-            const officeId = await upsertContact(
-              { firstName: "SKIN", lastName: "Back Office", email: office, phone: "", marketingConsent: false },
-              ["internal-back-office"]
-            );
+            const officeId = await officeContactId(office);
             const mail = newPlanOfficeEmail({
               name: `${firstName} ${lastName}`.trim(),
               phone,

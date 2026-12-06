@@ -1,4 +1,4 @@
-import { addNote, addTags, hasNote, sendEmail, sendSms, upsertContact } from "@/lib/ghl-calendar";
+import { addNote, addTags, hasNote, sendEmail, sendSms, upsertContact, officeContactId } from "@/lib/ghl-calendar";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
 import { planEmailHtml } from "@/lib/glow/ghl-fields";
 import { openPlan } from "@/lib/glow/plan-link";
@@ -53,10 +53,7 @@ async function sendConfirmations(t: DepositBooking, planToken: string | undefine
 
   const office = process.env.BACK_OFFICE_EMAIL;
   if (!office) return;
-  const officeId = await upsertContact(
-    { firstName: "SKIN", lastName: "Back Office", email: office, phone: "", marketingConsent: false },
-    ["internal-back-office"]
-  );
+  const officeId = await officeContactId(office);
   const mail = treatmentOfficeEmail({
     name: `${t.firstName} ${t.lastName}`.trim(),
     phone: t.phone,
