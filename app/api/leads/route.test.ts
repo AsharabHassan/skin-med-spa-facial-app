@@ -84,3 +84,27 @@ describe("POST /api/leads", () => {
     expect(email.attachments[0]).toMatch(/\/api\/plan-pdf\//);
   });
 });
+
+describe("POST /api/leads emails", () => {
+  const emails = () =>
+    fetchMock.mock.calls.filter((c: any) => String(c[0]).includes("/conversations/messages")).map((c: any) => JSON.parse(c[1].body));
+  const lead = { firstName: "Ana", lastName: "Lopez", email: "ana@example.com", phone: "+12145550100", marketingConsent: true };
+
+  it("sends the visitor a Book my package link to their own plan, and the 3-package PDF", async () => {
+    process.env.BACK_OFFICE_EMAIL = "office@example.com";
+    await POST(req({ ...lead, glow }));
+    const mine = emails().find((m: any) => m.subject.startsWith("Your Christmas Glow Plan"));
+    expect(mine.html).toMatch(/href="http:\/\/x\/\?plan=[A-Za-z0-9_-]+"/);
+    expect(mine.html).toContain("Essential");
+    expect(mine.html).toContain("Ultimate");
+    expect(mine.attachments[0]).toMatch(/^http:\/\/x\/api\/plan-pdf\/[A-Za-z0-9_-]+$/);
+  });
+
+  it("emails Romana's back office about every new plan", async () => {
+    process.env.BACK_OFFICE_EMAIL = "office@example.com";
+    await POST(req({ ...lead, glow }));
+    const office = emails().find((m: any) => m.subject === "New Christmas Glow plan: Ana Lopez");
+    expect(office).toBeTruthy();
+    expect(office.attachments[0]).toMatch(/\/api\/plan-pdf\//);
+  });
+});

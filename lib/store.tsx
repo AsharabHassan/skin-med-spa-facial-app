@@ -76,6 +76,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (saved) dispatch({ type: "RESTORE", state: saved });
     } catch {}
     restored.current = true;
+
+    // "Book my package" link from the plan email: reopen that visitor's plan.
+    const token = new URLSearchParams(window.location.search).get("plan");
+    if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    fetch("/api/plan-resume", { method: "POST", body: JSON.stringify({ token }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { glow: GlowAnalysis; lead: LeadData } | null) => {
+        if (!d?.glow || !d.lead) return;
+        dispatch({
+          type: "RESTORE",
+          state: { ...initialState, screen: "results", glow: d.glow, leadData: d.lead },
+        });
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {

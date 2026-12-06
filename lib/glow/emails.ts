@@ -29,17 +29,43 @@ const p = (html: string) => `<p style="margin:0 0 14px;font-size:16px;line-heigh
 
 type Base = { planHtml: string; pdfUrl: string };
 
-export function planEmail(i: Base & { firstName: string }) {
+export function planEmail(i: Base & { firstName: string; bookUrl: string }) {
   return {
     subject: `Your Christmas Glow Plan, ${i.firstName}`,
     html: shell(
       "#A8325A",
       "Your Christmas Glow Plan",
-      p(`Hi ${esc(i.firstName)}, here is the plan from your skin scan, with our Christmas prices. Your plan is also attached as a PDF.`) +
+      p(`Hi ${esc(i.firstName)}, here is the plan from your skin scan: your three packages, with our Christmas prices. Your plan and skin map are also attached as a PDF.`) +
         i.planHtml +
-        button(i.pdfUrl, "Download my plan (PDF)") +
-        p(`<strong>Next step: a free 15-minute online consultation.</strong> A skin consultant goes through your plan with you and answers your questions. If you haven't booked yet, reply to this email or call ${PHONE_LINK}.`)
+        button(i.bookUrl, "Book my package") +
+        p(`Choose your package and pick a time at the clinic in McKinney. A <strong>$50 deposit</strong> holds your time and comes off your treatment. Christmas slots are limited.`) +
+        p(`<a href="${esc(i.pdfUrl)}" style="color:#A8325A">Download my plan (PDF)</a>`) +
+        p(`Rather talk it through first? From your plan you can book a free 15-minute call with a skin consultant, or call us on ${PHONE_LINK}.`)
     ),
+  };
+}
+
+/** To the clinic for every new plan, straight away, whether or not the visitor books. */
+export function newPlanOfficeEmail(
+  i: Base & { name: string; phone: string; email: string; concerns: string[]; bookUrl: string }
+) {
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:2px 14px 2px 0;color:#6F6168;vertical-align:top">${k}</td><td style="padding:2px 0">${v}</td></tr>`;
+  return {
+    subject: `New Christmas Glow plan: ${i.name}`,
+    html:
+      `<div style="font-family:Arial,Helvetica,sans-serif;color:#2B2026;max-width:600px">` +
+      `<h2 style="font-family:Georgia,serif;font-weight:normal;margin:0 0 10px">New Christmas Glow plan</h2>` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.6;margin-bottom:16px">` +
+      row("Client", `<strong>${esc(i.name)}</strong>`) +
+      row("Phone", `<a href="tel:${esc(i.phone)}">${esc(i.phone)}</a>`) +
+      row("Email", esc(i.email)) +
+      row("Booking", "Not booked yet. You'll get a second email if they book.") +
+      (i.concerns.length ? row("Skin map", i.concerns.map(esc).join("<br>")) : "") +
+      `</table>` +
+      i.planHtml +
+      button(i.pdfUrl, "Open the plan PDF") +
+      `<p style="font-size:13px;color:#6F6168">Sent automatically by the Christmas Glow Plan app when the client unlocked their plan. Their plan is also on the contact in GoHighLevel.</p></div>`,
   };
 }
 

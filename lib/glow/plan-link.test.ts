@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { sealPlan, openPlan } from "./plan-link";
+import { sealPlan, openPlan, sealResume, openResume, sealData } from "./plan-link";
 
 const plan = {
   firstName: "Ana",
@@ -40,5 +40,30 @@ describe("plan link", () => {
   it("rejects junk", () => {
     expect(openPlan("abc")).toBeNull();
     expect(openPlan("")).toBeNull();
+  });
+});
+
+describe("resume link", () => {
+  const glow = {
+    skinType: "dry", estimatedAgeRange: "40s", overallSummary: "Some uneven tone on the cheeks.",
+    dimensions: [1, 2, 3, 4, 5].map((id) => ({ id, name: `Dimension ${id}`, concern: "A longer concern sentence about the skin here.", severity: "mild", highlightAreas: ["cheeks"] })),
+    picks: [{ id: "pigment-control-peel", reason: "Fades uneven tone." }],
+  } as any;
+  const lead = { firstName: "Ana", lastName: "Lopez", email: "ana@example.com", phone: "+12145550100", marketingConsent: true };
+
+  it("round-trips the analysis and the visitor's details", () => {
+    expect(openResume(sealResume({ glow, lead }))).toMatchObject({ glow, lead });
+  });
+
+  it("is compressed, URL-safe and hides the email", () => {
+    const token = sealResume({ glow, lead });
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(token.length).toBeLessThan(sealData({ glow, lead }).length);
+    expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain("ana@example.com");
+  });
+
+  it("is not accepted as a PDF plan token, and a plan token is not a resume token", () => {
+    expect(openResume(sealPlan(plan))).toBeNull();
+    expect(openResume("junk")).toBeNull();
   });
 });

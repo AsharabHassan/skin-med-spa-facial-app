@@ -1,12 +1,12 @@
-import { buildPackages, TIERS } from "@/lib/glow/packages";
+import { buildPackages, planInputs, TIERS } from "@/lib/glow/packages";
 import { buildMarkers, toPdfMarkers } from "@/lib/glow/face-map";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
 import { planSummaryText } from "@/lib/glow/summary";
-import { planContactFields, planEmailHtml } from "@/lib/glow/ghl-fields";
-import { planEmail } from "@/lib/glow/emails";
-import { sealPlan } from "@/lib/glow/plan-link";
+import { packagesEmailHtml, planContactFields } from "@/lib/glow/ghl-fields";
+import { newPlanOfficeEmail, planEmail } from "@/lib/glow/emails";
+import { sealResume } from "@/lib/glow/plan-link";
 import { sendEmail, upsertContact } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
@@ -91,23 +91,56 @@ export async function POST(req: NextRequest) {
       submittedAt: new Date().toISOString(),
     };
 
-    // Save the plan + its PDF link on the GHL contact, then email the plan
-    // (with the PDF) to the visitor through GHL conversations.
-    if (glow && plan && process.env.GHL_API_KEY) {
+    // Save the plan on the GHL contact, email the visitor their three packages
+    // (PDF attached, "Book my package" link back to their own plan) and tell the
+    // clinic about the new plan, booked or not. All through GHL conversations.
+    if (glow && packages && process.env.GHL_API_KEY) {
+      const origin = new URL(req.url).origin;
+      const lead = { firstName, lastName, email, phone, marketingConsent };
+      let links: { pdfUrl: string; bookUrl: string } | null = null;
       try {
-        const pdfUrl = `${new URL(req.url).origin}/api/plan-pdf/${sealPlan({
-          firstName, picks: glow.picks, tickedAddOns: [], summary: glow.overallSummary ?? "",
-          markers: toPdfMarkers(buildMarkers(glow, "recommended")),
-        })}`;
-        const contactId = await upsertContact(
-          { firstName, lastName, email, phone, marketingConsent },
-          ["christmas-glow-2026"],
-          planContactFields({ plan, tickedAddOns: [], summary: glow.overallSummary ?? "", pdfUrl })
-        );
-        const mail = planEmail({ firstName, planHtml: planEmailHtml(plan, []), pdfUrl });
-        await sendEmail({ contactId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
+        const token = sealResume({ glow, lead });
+        links = { pdfUrl: `${origin}/api/plan-pdf/${token}`, bookUrl: `${origin}/?plan=${token}` };
       } catch (err) {
-        console.error("GHL plan save failed:", err);
+        console.error("Plan link failed:", err);
+      }
+      const planHtml = packagesEmailHtml(packages);
+
+      if (links) {
+        const { pdfUrl, bookUrl } = links;
+        try {
+          const rec = planInputs(glow, "recommended");
+          const contactId = await upsertContact(lead, ["christmas-glow-2026"], [
+            ...planContactFields({ plan: packages.recommended.plan, tickedAddOns: rec.tickedAddOns, summary: glow.overallSummary ?? "", pdfUrl }),
+            { key: "christmas_glow_plan_html", field_value: planHtml },
+          ].filter((f, i, all) => all.findLastIndex((g) => g.key === f.key) === i));
+          const mail = planEmail({ firstName, planHtml, pdfUrl, bookUrl });
+          await sendEmail({ contactId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
+        } catch (err) {
+          console.error("GHL plan email failed:", err);
+        }
+
+        const office = process.env.BACK_OFFICE_EMAIL;
+        if (office) {
+          try {
+            const officeId = await upsertContact(
+              { firstName: "SKIN", lastName: "Back Office", email: office, phone: "", marketingConsent: false },
+              ["internal-back-office"]
+            );
+            const mail = newPlanOfficeEmail({
+              name: `${firstName} ${lastName}`.trim(),
+              phone,
+              email,
+              concerns: toPdfMarkers(buildMarkers(glow, "recommended")).map((m) => `${m.n}. ${m.text}`),
+              planHtml,
+              pdfUrl,
+              bookUrl,
+            });
+            await sendEmail({ contactId: officeId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
+          } catch (err) {
+            console.error("Back office plan email failed:", err);
+          }
+        }
       }
     }
 
