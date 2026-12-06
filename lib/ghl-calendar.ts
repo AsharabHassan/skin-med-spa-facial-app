@@ -156,3 +156,21 @@ export async function sendSms(contactId: string, message: string): Promise<boole
     return false;
   }
 }
+
+/** The GHL contact with this email, or null. Changes nothing. */
+export async function findContactIdByEmail(email: string): Promise<string | null> {
+  const q = new URLSearchParams({ locationId: env("GHL_LOCATION_ID"), email });
+  const res = await fetch(`${BASE}/contacts/search/duplicate?${q}`, { headers: headers("2021-07-28") });
+  if (!res.ok) throw new Error(`GHL contact search failed: ${res.status}`);
+  const data = await res.json();
+  return data.contact?.id ?? null;
+}
+
+/** True if any note on the contact contains the text. */
+export async function hasNote(contactId: string, text: string): Promise<boolean> {
+  const res = await fetch(`${BASE}/contacts/${contactId}/notes`, { headers: headers("2021-07-28") });
+  if (!res.ok) throw new Error(`GHL notes read failed: ${res.status}`);
+  const data = await res.json();
+  return (data.notes ?? []).some((n: { body?: string }) => n.body?.includes(text));
+}
+

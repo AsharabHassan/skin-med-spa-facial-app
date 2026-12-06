@@ -133,23 +133,31 @@ type Appt = {
   notes?: string | null;
   service?: { id?: string };
   creation_date_utc?: string;
+  start_time_utc?: string;
+  guest?: { first_name?: string; last_name?: string; email?: string; mobile?: { display_number?: string | null } };
 };
 
 const ymd = (ms: number) => isoToChicagoLocal(new Date(ms).toISOString()).slice(0, 10);
 
-/** Cancels app bookings whose $50 was not paid within 2 hours. Returns the cancelled invoice ids. */
-export async function cancelUnpaidGlowAppointments(now = Date.now(), days = 42): Promise<string[]> {
+/** Glow appointments this app booked (never staff ones), from today for `days` days. */
+async function appGlowAppointments(now: number, days: number): Promise<Appt[]> {
   const center = env("ZENOTI_CENTER_ID");
   const service = env("ZENOTI_GLOW_SERVICE_ID");
   const windows: [string, string][] = [];
   for (let d = 0; d < days; d += 7) windows.push([ymd(now + d * 864e5), ymd(now + (d + 7) * 864e5)]);
-
   const lists = await Promise.all(
     windows.map(([s, e]) => z<Appt[]>(`/appointments?center_id=${center}&start_date=${s}&end_date=${e}`).catch(() => []))
   );
+  return lists
+    .flatMap((l) => (Array.isArray(l) ? l : []))
+    .filter((a) => a.service?.id === service && !!a.notes?.startsWith(APP_NOTE_MARKER));
+}
+
+/** Cancels app bookings whose $50 was not paid within 2 hours. Returns the cancelled invoice ids. */
+export async function cancelUnpaidGlowAppointments(now = Date.now(), days = 42): Promise<string[]> {
   const stale = new Set<string>();
-  for (const a of lists.flatMap((l) => (Array.isArray(l) ? l : []))) {
-    if (a.service?.id !== service || a.status !== 0 || !a.notes?.startsWith(APP_NOTE_MARKER)) continue;
+  for (const a of await appGlowAppointments(now, days)) {
+    if (a.status !== 0) continue;
     const created = Date.parse(`${a.creation_date_utc}Z`);
     if (!Number.isFinite(created) || now - created < UNPAID_CANCEL_AFTER_MS) continue;
     stale.add(a.invoice_id);
@@ -166,4 +174,47 @@ export async function cancelUnpaidGlowAppointments(now = Date.now(), days = 42):
     }
   }
   return cancelled;
+}
+
+export type PaidGlowBooking = {
+  invoiceId: string;
+  startIso: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  tier: "essential" | "recommended" | "ultimate";
+};
+
+/** Give the guest's own return to /paid a head start before the background check steps in. */
+const CONFIRM_GRACE_MS = 15 * 60 * 1000;
+const LIVE_STATUSES = new Set([0, 1, 2, 4]); // open, closed, checked in, confirmed
+
+/** App bookings whose $50 is paid, made at least 15 minutes ago (for the confirmation safety net). */
+export async function paidGlowAppointments(now = Date.now(), days = 42): Promise<PaidGlowBooking[]> {
+  const out: PaidGlowBooking[] = [];
+  const seen = new Set<string>();
+  for (const a of await appGlowAppointments(now, days)) {
+    if (!LIVE_STATUSES.has(a.status) || seen.has(a.invoice_id)) continue;
+    const created = Date.parse(`${a.creation_date_utc}Z`);
+    if (!Number.isFinite(created) || now - created < CONFIRM_GRACE_MS) continue;
+    seen.add(a.invoice_id);
+    try {
+      if (!(await isInvoicePaid(a.invoice_id))) continue;
+    } catch (err) {
+      console.error("Paid check failed for", a.invoice_id, err);
+      continue;
+    }
+    const tier = /\b(Essential|Recommended|Ultimate) package/.exec(a.notes ?? "")?.[1]?.toLowerCase() ?? "recommended";
+    out.push({
+      invoiceId: a.invoice_id,
+      startIso: new Date(`${a.start_time_utc}Z`).toISOString(),
+      firstName: a.guest?.first_name ?? "",
+      lastName: a.guest?.last_name ?? "",
+      email: a.guest?.email ?? "",
+      phone: (a.guest?.mobile?.display_number ?? "").replace(/[^\d+]/g, ""),
+      tier: tier as PaidGlowBooking["tier"],
+    });
+  }
+  return out;
 }

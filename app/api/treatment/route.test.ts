@@ -23,7 +23,9 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 const ghlCalls = (part: string) =>
   fetchMock.mock.calls.filter((c) => String(c[0]).includes(part)).map((c) => JSON.parse(c[1].body));
 
+let existingNotes: { body: string }[] = [];
 beforeEach(() => {
+  existingNotes = [];
   vi.clearAllMocks();
   resetRateLimits();
   process.env.PLAN_LINK_SECRET = "s";
@@ -34,7 +36,7 @@ beforeEach(() => {
     if (url.includes("/contacts/upsert"))
       return json({ contact: { id: JSON.parse(init.body).email === "office@example.com" ? "bo1" : "c1" } });
     if (url.includes("/conversations/messages")) return json({ messageId: "m1" });
-    if (url.includes("/notes")) return json({ note: { id: "n1" } });
+    if (url.includes("/notes")) return init?.method === "POST" ? json({ note: { id: "n1" } }) : json({ notes: existingNotes });
     if (url.includes("/tags")) return json({ tags: [] });
     return json({}, 404);
   });
@@ -152,6 +154,16 @@ describe("POST /api/treatment/paid", () => {
       expect.stringContaining("New Christmas Glow appointment: Ana Lopez"),
     ]);
     expect(mails[1].scheduledTimestamp).toBeUndefined();
+    const notePost = fetchMock.mock.calls.find((c) => String(c[0]).includes("/contacts/c1/notes") && c[1]?.method === "POST")!;
+    expect(JSON.parse(notePost[1].body).body).toContain("Glow deposit confirmed: inv1");
+  });
+
+  it("never confirms the same deposit twice", async () => {
+    zenoti.isInvoicePaid.mockResolvedValue(true);
+    existingNotes = [{ body: "Glow deposit confirmed: inv1" }];
+    const res = await paidPOST(post("https://glow.example/api/treatment/paid", { t: token() }));
+    expect((await res.json()).paid).toBe(true);
+    expect(ghlCalls("/conversations/messages")).toHaveLength(0);
   });
 
   it("offers a fresh payment page when the deposit has not gone through", async () => {

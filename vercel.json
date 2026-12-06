@@ -6,5 +6,11 @@
     "app/api/analyze/route.ts": {
       "maxDuration": 120
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/glow-confirm",
+      "schedule": "*/15 * * * *"
+    }
+  ]
 }

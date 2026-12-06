@@ -7,6 +7,7 @@ import {
   findOrCreateGuest,
   freeGlowSlots,
   isInvoicePaid,
+  paidGlowAppointments,
 } from "./zenoti";
 
 type Call = { url: string; method: string; body: any };
@@ -157,5 +158,55 @@ describe("cancelUnpaidGlowAppointments", () => {
     };
     expect(await cancelUnpaidGlowAppointments(now)).toEqual([]);
     expect(calls.some((c) => c.url.endsWith("/cancel"))).toBe(false);
+  });
+});
+
+describe("paidGlowAppointments", () => {
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const appt = (over: object) => ({
+    invoice_id: "inv",
+    status: 0,
+    notes: `${APP_NOTE_MARKER} Ana Lopez, +12145550100, ana@example.com.
+Recommended package, Christmas total $500.`,
+    service: { id: "svc" },
+    creation_date_utc: "2026-12-06T11:30:00",
+    start_time_utc: "2026-12-10T19:00:00",
+    guest: { first_name: "Ana", last_name: "Lopez", email: "ana@example.com", mobile: { display_number: "+1 2145550100" } },
+    ...over,
+  });
+
+  it("returns app bookings whose $50 is paid, with the guest and package", async () => {
+    responder = (c) => {
+      if (c.url.includes("/v1/appointments")) return [appt({})];
+      if (c.url.includes("/v1/invoices/inv?")) return { invoice: { transactions: [{ amount_paid: 50 }] } };
+      return {};
+    };
+    expect(await paidGlowAppointments(now)).toEqual([
+      {
+        invoiceId: "inv",
+        startIso: "2026-12-10T19:00:00.000Z",
+        firstName: "Ana",
+        lastName: "Lopez",
+        email: "ana@example.com",
+        phone: "+12145550100",
+        tier: "recommended",
+      },
+    ]);
+  });
+
+  it("skips unpaid, cancelled, staff-made and just-made bookings", async () => {
+    responder = (c) => {
+      if (c.url.includes("/v1/appointments"))
+        return [
+          appt({ invoice_id: "unpaid" }),
+          appt({ invoice_id: "inv", status: -1 }),
+          appt({ invoice_id: "inv", notes: "staff booking" }),
+          appt({ invoice_id: "inv", creation_date_utc: "2026-12-06T11:55:00" }),
+        ];
+      if (c.url.includes("/v1/invoices/unpaid?")) return { invoice: { transactions: [] } };
+      if (c.url.includes("/v1/invoices/inv?")) return { invoice: { transactions: [{ amount_paid: 50 }] } };
+      return {};
+    };
+    expect(await paidGlowAppointments(now)).toEqual([]);
   });
 });
