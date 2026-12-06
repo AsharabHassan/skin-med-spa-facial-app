@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { FACE_PATHS, faceCrop, MapMarker, ZONES, Crop } from "@/lib/glow/face-map";
 
@@ -49,18 +49,26 @@ const SEVERITY: Record<MapMarker["severity"], { pill: string; label: string }> =
   moderate: { pill: "pill-moderate", label: "Worth treating" },
 };
 
-function Pin({ n, left, top, delay }: { n: number; left: string; top: string; delay: number }) {
+type PinProps = { n: number; left: string; top: string; delay: number; label: string; active: boolean; onPick: (n: number) => void };
+
+/** A numbered pin on the face. Tapping it jumps to its line in the list below. */
+function Pin({ n, left, top, delay, label, active, onPick }: PinProps) {
   return (
-    <motion.span
-      initial={{ opacity: 0, scale: 0.4 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-pink text-white text-[13px] font-bold flex items-center justify-center ring-2 ring-white shadow-[0_2px_8px_rgba(43,32,38,0.35)]"
-      style={{ left, top }}
-      aria-hidden="true"
-    >
-      {n}
-    </motion.span>
+    <span className="absolute -translate-x-1/2 -translate-y-1/2 z-10" style={{ left, top }}>
+      <motion.button
+        type="button"
+        initial={{ opacity: 0, scale: 0.4 }}
+        animate={{ opacity: 1, scale: active ? 1.25 : 1 }}
+        transition={{ delay: active ? 0 : delay, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        onClick={() => onPick(n)}
+        aria-label={`${n}. ${label}: see what treats it`}
+        className={`w-7 h-7 rounded-full text-white text-[13px] font-bold flex items-center justify-center ring-2 shadow-[0_2px_8px_rgba(43,32,38,0.35)] ${
+          active ? "bg-pine ring-white" : "bg-pink ring-white"
+        }`}
+      >
+        {n}
+      </motion.button>
+    </span>
   );
 }
 
@@ -81,6 +89,23 @@ function DrawnFace() {
 export default function FaceMap({ imageDataUrl, markers }: { imageDataUrl: string | null; markers: MapMarker[] }) {
   const [mapped, setMapped] = useState<Mapped | null>(null);
   const [status, setStatus] = useState<"mapping" | "photo" | "drawn">(imageDataUrl ? "mapping" : "drawn");
+  const [active, setActive] = useState<number | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+
+  /** Pin tapped: scroll to its line in the list and highlight both. */
+  const pickPin = (n: number) => {
+    setActive(n);
+    document.getElementById(`map-row-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  /** Line tapped: highlight its pin and bring the map into view if it is off screen. */
+  const pickRow = (n: number) => {
+    setActive(n);
+    const box = mapRef.current?.getBoundingClientRect();
+    if (box && (box.bottom < 80 || box.top > window.innerHeight)) {
+      mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+  const labelOf = (m: MapMarker) => `${m.zoneLabel}, ${m.dimensionName.toLowerCase()}`;
 
   useEffect(() => {
     if (!imageDataUrl) {
@@ -124,6 +149,7 @@ export default function FaceMap({ imageDataUrl, markers }: { imageDataUrl: strin
       <div
         className="relative mx-auto w-full max-w-[320px] overflow-hidden rounded-[18px] bg-blush"
         style={{ aspectRatio: "3 / 4" }}
+        ref={mapRef}
         data-testid="face-map"
         data-mode={status}
       >
@@ -179,6 +205,9 @@ export default function FaceMap({ imageDataUrl, markers }: { imageDataUrl: strin
                   left={pct((p.x - mapped.crop.x) / mapped.crop.w)}
                   top={pct((p.y - mapped.crop.y) / mapped.crop.h)}
                   delay={0.2 + i * 0.12}
+                  label={labelOf(m)}
+                  active={active === m.n}
+                  onPick={pickPin}
                 />
               );
             })}
@@ -188,7 +217,18 @@ export default function FaceMap({ imageDataUrl, markers }: { imageDataUrl: strin
         {status === "drawn" &&
           markers.map((m, i) => {
             const z = zoneOf(m.zone);
-            return <Pin key={m.n} n={m.n} left={pct(z.drawn.x)} top={pct(z.drawn.y)} delay={0.2 + i * 0.12} />;
+            return (
+              <Pin
+                key={m.n}
+                n={m.n}
+                left={pct(z.drawn.x)}
+                top={pct(z.drawn.y)}
+                delay={0.2 + i * 0.12}
+                label={labelOf(m)}
+                active={active === m.n}
+                onPick={pickPin}
+              />
+            );
           })}
       </div>
 
@@ -197,8 +237,16 @@ export default function FaceMap({ imageDataUrl, markers }: { imageDataUrl: strin
       ) : (
         <ol className="rounded-[18px] bg-white border border-line divide-y divide-line" data-testid="face-map-legend">
           {markers.map((m) => (
-            <li key={m.n} className="flex gap-3 px-4 py-3">
-              <span className="mt-0.5 w-6 h-6 flex-shrink-0 rounded-full bg-pink text-white text-[12px] font-bold flex items-center justify-center">
+            <li
+              key={m.n}
+              id={`map-row-${m.n}`}
+              onClick={() => pickRow(m.n)}
+              aria-current={active === m.n ? "true" : undefined}
+              className={`flex gap-3 px-4 py-3 cursor-pointer scroll-mt-24 transition-colors duration-300 first:rounded-t-[18px] last:rounded-b-[18px] ${
+                active === m.n ? "bg-blush" : ""
+              }`}
+            >
+              <span className={`mt-0.5 w-6 h-6 flex-shrink-0 rounded-full ${active === m.n ? "bg-pine" : "bg-pink"} text-white text-[12px] font-bold flex items-center justify-center`}>
                 {m.n}
               </span>
               <div className="min-w-0 flex-1 space-y-1">

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { useApp } from "@/lib/store";
+import Snowfall from "@/components/glow/Snowfall";
 
 const AWARDS = [
   { src: "/awards/readers-choice-2025.jpg", alt: "Readers' Choice 2025, Best of McKinney" },
@@ -11,9 +12,9 @@ const AWARDS = [
 ];
 
 const STEPS = [
-  { title: "Scan your skin", body: "A selfie, or 3 quick questions if you'd rather not." },
-  { title: "Get your plan", body: "Treatments picked for your skin, with Christmas prices." },
-  { title: "Book a free online consultation", body: "15 minutes with a skin consultant. Two taps." },
+  { title: "Take one selfie", body: "Or answer 3 quick questions instead. Your photo is not stored." },
+  { title: "See your skin map and 3 packages", body: "Each area of your face matched to a treatment, with the Christmas price on every package." },
+  { title: "Book your package at the clinic", body: "Pick a time with our skin consultant in McKinney. A $50 deposit holds it and comes off your treatment." },
 ];
 
 export default function LandingScreen() {
@@ -46,10 +47,10 @@ export default function LandingScreen() {
           className="space-y-3"
         >
           <h1 className="font-heading text-[2.5rem] leading-[1.04] text-dark">
-            Your skin, ready for Christmas
+            Your Christmas skin plan, priced in 60 seconds
           </h1>
-          <p className="text-[16px] text-gray leading-relaxed max-w-[34ch]">
-            A free 60-second skin scan builds your own Christmas Glow Plan, priced at our Christmas rates.
+          <p className="text-[16px] text-gray leading-relaxed max-w-[36ch]">
+            Every spa hands you a menu. We hand you your plan: what your skin needs, and what it costs, before anyone talks to you.
           </p>
         </motion.div>
 
@@ -64,6 +65,10 @@ export default function LandingScreen() {
             </li>
           ))}
         </ol>
+
+        <p className="text-[14px] text-gray leading-snug">
+          Rather talk it through first? You can book a free 15-minute call with a skin consultant from your plan.
+        </p>
 
         <div className="space-y-3 pt-2">
           <p className="label-xs">Voted best in McKinney</p>
@@ -80,9 +85,11 @@ export default function LandingScreen() {
       <div className="fixed inset-x-0 bottom-0 z-30 bg-snow/95 backdrop-blur border-t border-line">
         <div className="max-w-[440px] mx-auto px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] space-y-1.5">
           <button className="btn-pink" onClick={start}>Start my free skin scan</button>
-          <p className="text-[12px] text-gray text-center">Takes about a minute. Your photo is not stored.</p>
+          <p className="text-[12px] text-gray text-center">Free. About a minute. Christmas slots are limited.</p>
         </div>
       </div>
+
+      <Snowfall />
     </div>
   );
 }

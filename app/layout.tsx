@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Mulish, Castoro } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
-import Snowfall from "@/components/glow/Snowfall";
 
 const mulish = Mulish({
   subsets: ["latin"],
@@ -21,7 +20,7 @@ const castoro = Castoro({
 
 export const metadata: Metadata = {
   title: "Christmas Glow Plan | SKIN Med Spa & Laser McKinney",
-  description: "A 60-second skin scan builds your personal Christmas Glow Plan with Christmas prices. Then book a free online consultation. SKIN Med Spa & Laser, McKinney TX.",
+  description: "A 60-second skin scan builds your personal Christmas Glow Plan with Christmas prices. Then book your package at the clinic. SKIN Med Spa & Laser, McKinney TX.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -62,7 +61,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         </noscript>
         {/* End Google Tag Manager (noscript) */}
         {children}
-        <Snowfall />
 
         {/* Meta Pixel — only render if ID is configured */}
         {META_PIXEL_ID && (
