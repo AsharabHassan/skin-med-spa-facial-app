@@ -7,6 +7,7 @@ import { planSummaryText } from "@/lib/glow/summary";
 import { packagesEmailHtml, planContactFields } from "@/lib/glow/ghl-fields";
 import { newPlanOfficeEmail, planEmail } from "@/lib/glow/emails";
 import { sealResume } from "@/lib/glow/plan-link";
+import { shortCode } from "@/lib/glow/short-link";
 import { sendEmail, upsertContact } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
@@ -97,23 +98,25 @@ export async function POST(req: NextRequest) {
     if (glow && packages && process.env.GHL_API_KEY) {
       const origin = new URL(req.url).origin;
       const lead = { firstName, lastName, email, phone, marketingConsent };
-      let links: { pdfUrl: string; bookUrl: string } | null = null;
+      let pdfUrl: string | null = null;
       try {
-        const token = sealResume({ glow, lead });
-        links = { pdfUrl: `${origin}/api/plan-pdf/${token}`, bookUrl: `${origin}/?plan=${token}` };
+        pdfUrl = `${origin}/api/plan-pdf/${sealResume({ glow, lead })}`;
       } catch (err) {
         console.error("Plan link failed:", err);
       }
       const planHtml = packagesEmailHtml(packages);
 
-      if (links) {
-        const { pdfUrl, bookUrl } = links;
+      if (pdfUrl) {
+        // Fallback when the contact can't be saved: the office still hears about the plan.
+        let bookUrl = origin;
         try {
           const rec = planInputs(glow, "recommended");
           const contactId = await upsertContact(lead, ["christmas-glow-2026"], [
             ...planContactFields({ plan: packages.recommended.plan, tickedAddOns: rec.tickedAddOns, summary: glow.overallSummary ?? "", pdfUrl }),
             { key: "christmas_glow_plan_html", field_value: planHtml },
           ].filter((f, i, all) => all.findLastIndex((g) => g.key === f.key) === i));
+          // Short link: long links get broken by email trackers and safety scanners.
+          bookUrl = `${origin}/p/${shortCode(contactId)}`;
           const mail = planEmail({ firstName, planHtml, pdfUrl, bookUrl });
           await sendEmail({ contactId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
         } catch (err) {

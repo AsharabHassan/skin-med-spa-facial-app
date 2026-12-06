@@ -94,7 +94,7 @@ describe("POST /api/leads emails", () => {
     process.env.BACK_OFFICE_EMAIL = "office@example.com";
     await POST(req({ ...lead, glow }));
     const mine = emails().find((m: any) => m.subject.startsWith("Your Christmas Glow Plan"));
-    expect(mine.html).toMatch(/href="http:\/\/x\/\?plan=[A-Za-z0-9_-]+"/);
+    expect(mine.html).toMatch(/href="http:\/\/x\/p\/c1\.[A-Za-z0-9_-]+"/);
     expect(mine.html).toContain("Essential");
     expect(mine.html).toContain("Ultimate");
     expect(mine.attachments[0]).toMatch(/^http:\/\/x\/api\/plan-pdf\/[A-Za-z0-9_-]+$/);

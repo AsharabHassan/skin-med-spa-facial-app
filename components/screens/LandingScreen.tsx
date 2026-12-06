@@ -18,7 +18,7 @@ const STEPS = [
 ];
 
 export default function LandingScreen() {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
   const start = () => dispatch({ type: "SET_SCREEN", screen: "capture" });
 
   return (
@@ -40,6 +40,11 @@ export default function LandingScreen() {
       </motion.div>
 
       <div className="px-5 pt-7 space-y-8">
+        {state.notice && (
+          <p role="status" className="rounded-xl border border-line bg-white px-4 py-3 text-[14px] text-dark">
+            {state.notice}
+          </p>
+        )}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

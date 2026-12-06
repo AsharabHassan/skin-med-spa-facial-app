@@ -133,7 +133,7 @@ export async function sendEmail(input: {
         ...(later ? { scheduledTimestamp: Math.floor(input.sendAt!.getTime() / 1000) } : {}),
       }),
     });
-    if (!res.ok) console.error("GHL send email failed:", res.status);
+    if (!res.ok) console.error("GHL send email failed:", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return res.ok;
   } catch (err) {
     console.error("GHL send email error:", err);
@@ -172,5 +172,25 @@ export async function hasNote(contactId: string, text: string): Promise<boolean>
   if (!res.ok) throw new Error(`GHL notes read failed: ${res.status}`);
   const data = await res.json();
   return (data.notes ?? []).some((n: { body?: string }) => n.body?.includes(text));
+}
+
+/** The plan token saved on a contact (inside its plan PDF link), or null. Never throws. */
+export async function getContactPlanToken(contactId: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${BASE}/contacts/${contactId}`, { headers: headers("2021-07-28"), cache: "no-store" });
+    if (!res.ok) {
+      console.error("GHL get contact failed:", res.status);
+      return null;
+    }
+    const data = (await res.json()) as { contact?: { customFields?: { value?: unknown }[] } };
+    for (const f of data.contact?.customFields ?? []) {
+      const m = /\/api\/plan-pdf\/([A-Za-z0-9_-]{20,})/.exec(String(f.value ?? ""));
+      if (m) return m[1];
+    }
+    return null;
+  } catch (err) {
+    console.error("GHL get contact error:", err);
+    return null;
+  }
 }
 

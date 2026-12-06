@@ -17,6 +17,7 @@ type Action =
   | { type: "SET_TIER"; tier: Tier }
   | { type: "SET_BOOKING"; startTime: string; kind?: "treatment" | "consult" }
   | { type: "RESTORE"; state: AppState }
+  | { type: "SET_NOTICE"; notice: string | null }
   | { type: "RESET" };
 
 const initialState: AppState = {
@@ -55,6 +56,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, booking: { startTime: action.startTime, kind: action.kind ?? "consult" } };
     case "RESTORE":
       return action.state;
+    case "SET_NOTICE":
+      return { ...state, notice: action.notice };
     case "RESET":
       return initialState;
     default:
@@ -81,16 +84,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const token = new URLSearchParams(window.location.search).get("plan");
     if (!token) return;
     window.history.replaceState(null, "", window.location.pathname);
+    const notFound = () =>
+      dispatch({
+        type: "SET_NOTICE",
+        notice: "We couldn't open your plan from that link. Take the free scan again below, or call us on (214) 935-9697 to book.",
+      });
+    if (token === "expired") return notFound();
     fetch("/api/plan-resume", { method: "POST", body: JSON.stringify({ token }) })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { glow: GlowAnalysis; lead: LeadData } | null) => {
-        if (!d?.glow || !d.lead) return;
+        if (!d?.glow || !d.lead) return notFound();
         dispatch({
           type: "RESTORE",
           state: { ...initialState, screen: "results", glow: d.glow, leadData: d.lead },
         });
       })
-      .catch(() => {});
+      .catch(notFound);
   }, []);
 
   useEffect(() => {
