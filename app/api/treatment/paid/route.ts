@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { addTags, sendEmail, upsertContact } from "@/lib/ghl-calendar";
+import { addTags, sendEmail, sendSms, upsertContact } from "@/lib/ghl-calendar";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { buildPlan, formatUsd } from "@/lib/glow/plan";
 import { planEmailHtml } from "@/lib/glow/ghl-fields";
@@ -63,6 +63,12 @@ async function sendConfirmations(t: PayToken, planToken: string | undefined, ori
   const [day] = groupSlotsByDay([t.start]);
   const when = `${day.dayLabel} at ${day.slots[0].timeLabel} CT`;
   const packageName = tierName(t.tier);
+
+  await sendSms(
+    t.cid,
+    `Hi ${t.firstName}, your $50 deposit is paid and your Christmas Glow appointment at SKIN Med Spa McKinney is booked for ${when}. ` +
+      `Your deposit comes off your treatment on the day. Questions or changes? Call (214) 935-9697.`
+  );
 
   const mine = treatmentBookedEmail({ firstName: t.firstName, when, packageName, planHtml, pdfUrl });
   await sendEmail({ contactId: t.cid, subject: mine.subject, html: mine.html, ...(saved ? { attachments: [pdfUrl] } : {}) });

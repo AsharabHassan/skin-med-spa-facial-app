@@ -139,7 +139,14 @@ describe("POST /api/treatment/paid", () => {
     const data = await res.json();
     expect(data).toMatchObject({ paid: true, startTime: future });
     expect(ghlCalls("/contacts/c1/tags")[0].tags).toEqual(["glow-deposit-paid"]);
-    const mails = ghlCalls("/conversations/messages");
+    const sent = ghlCalls("/conversations/messages");
+    const sms = sent.filter((m) => m.type === "SMS");
+    expect(sms).toHaveLength(1);
+    expect(sms[0].contactId).toBe("c1");
+    expect(sms[0].message).toContain("Ana");
+    expect(sms[0].message).toContain("$50 deposit");
+    expect(sms[0].message).toMatch(/CT/);
+    const mails = sent.filter((m) => m.type === "Email");
     expect(mails.map((m) => m.subject)).toEqual([
       expect.stringContaining("You're booked: Christmas Glow appointment"),
       expect.stringContaining("New Christmas Glow appointment: Ana Lopez"),

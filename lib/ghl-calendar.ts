@@ -140,3 +140,19 @@ export async function sendEmail(input: {
     return false;
   }
 }
+
+/** Sends a text message to a contact through GHL (the location's default number). Never throws. */
+export async function sendSms(contactId: string, message: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}/conversations/messages`, {
+      method: "POST",
+      headers: headers("2021-04-15"),
+      body: JSON.stringify({ type: "SMS", contactId, message }),
+    });
+    if (!res.ok) console.error("GHL send SMS failed:", res.status, await res.text().catch(() => ""));
+    return res.ok;
+  } catch (err) {
+    console.error("GHL send SMS error:", err);
+    return false;
+  }
+}
