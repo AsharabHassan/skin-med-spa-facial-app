@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Mulish, Castoro } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import Snowfall from "@/components/glow/Snowfall";
 
 const mulish = Mulish({
   subsets: ["latin"],
@@ -61,6 +62,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         </noscript>
         {/* End Google Tag Manager (noscript) */}
         {children}
+        <Snowfall />
 
         {/* Meta Pixel — only render if ID is configured */}
         {META_PIXEL_ID && (
