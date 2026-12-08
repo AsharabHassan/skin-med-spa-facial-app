@@ -93,7 +93,7 @@ describe("POST /api/leads emails", () => {
   it("sends the visitor a Book my package link to their own plan, and the 3-package PDF", async () => {
     process.env.BACK_OFFICE_EMAIL = "office@example.com";
     await POST(req({ ...lead, glow }));
-    const mine = emails().find((m: any) => m.subject.startsWith("Your Christmas Glow Plan"));
+    const mine = emails().find((m: any) => m.subject?.startsWith("Your Christmas Glow Plan"));
     expect(mine.html).toMatch(/href="http:\/\/x\/p\/c1\.[A-Za-z0-9_-]+"/);
     expect(mine.html).toContain("Essential");
     expect(mine.html).toContain("Ultimate");
@@ -106,5 +106,22 @@ describe("POST /api/leads emails", () => {
     const office = emails().find((m: any) => m.subject === "New Christmas Glow plan: Ana Lopez");
     expect(office).toBeTruthy();
     expect(office.attachments[0]).toMatch(/\/api\/plan-pdf\//);
+  });
+
+  it("texts the visitor their Book my package link after the plan email", async () => {
+    await POST(req({ ...lead, glow }));
+    const texts = emails().filter((m: any) => m.type === "SMS");
+    expect(texts).toHaveLength(1);
+    expect(texts[0].contactId).toBe("c1");
+    expect(texts[0].message).toMatch(/^Hi Ana, your Christmas Glow plan from SKIN Med Spa McKinney is ready/);
+    expect(texts[0].message).toMatch(/http:\/\/x\/p\/c1\.[A-Za-z0-9_-]+/);
+    expect(texts[0].message).toContain("Reply STOP to opt out");
+    const order = emails().map((m: any) => m.type);
+    expect(order.indexOf("Email")).toBeLessThan(order.indexOf("SMS"));
+  });
+
+  it("does not text a visitor who did not agree to texts", async () => {
+    await POST(req({ ...lead, marketingConsent: false, glow }));
+    expect(emails().filter((m: any) => m.type === "SMS")).toHaveLength(0);
   });
 });

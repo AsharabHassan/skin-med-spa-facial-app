@@ -8,7 +8,7 @@ import { packagesEmailHtml, planContactFields } from "@/lib/glow/ghl-fields";
 import { newPlanOfficeEmail, planEmail } from "@/lib/glow/emails";
 import { sealResume } from "@/lib/glow/plan-link";
 import { shortCode } from "@/lib/glow/short-link";
-import { sendEmail, upsertContact, officeContactId } from "@/lib/ghl-calendar";
+import { sendEmail, sendSms, upsertContact, officeContactId } from "@/lib/ghl-calendar";
 import type { GlowAnalysis, QuizAnswers } from "@/lib/glow/schema";
 
 function sha256(value: string): string {
@@ -119,6 +119,14 @@ export async function POST(req: NextRequest) {
           bookUrl = `${origin}/p/${shortCode(contactId)}`;
           const mail = planEmail({ firstName, planHtml, pdfUrl, bookUrl });
           await sendEmail({ contactId, subject: mail.subject, html: mail.html, attachments: [pdfUrl] });
+          // The form's consent box covers email and text.
+          if (marketingConsent && phone) {
+            await sendSms(
+              contactId,
+              `Hi ${firstName}, your Christmas Glow plan from SKIN Med Spa McKinney is ready: ${bookUrl} ` +
+                `We've emailed it too. Questions? Call (214) 935-9697. Reply STOP to opt out.`
+            );
+          }
         } catch (err) {
           console.error("GHL plan email failed:", err);
         }
